@@ -20,6 +20,7 @@ export type EventListItem = {
   organName: string;
   organColor: string;
   status: "draft" | "published" | "cancelled";
+  recurrenceGroupId: string | null;
 };
 
 export type EventDetail = EventListItem & {
@@ -33,15 +34,23 @@ export type DayGroup = { key: string; date: Date; events: EventListItem[] };
 const chairPerson = alias(people, "chair_person");
 const responsiblePerson = alias(people, "responsible_person");
 
-/** Общие условия выборки для публичных страниц. */
-function buildConditions(filters: Filters, scope: "upcoming" | "past") {
+export type Scope = "upcoming" | "past" | "all";
+
+/**
+ * Публичные страницы видят только опубликованное; админка — всё,
+ * поэтому статус задаётся вызывающей стороной, а не зашит в условие.
+ */
+function buildConditions(
+  filters: Filters,
+  scope: Scope,
+  status?: "draft" | "published" | "cancelled",
+) {
   const boundary = startOfTodayLocal();
-  const conditions = [
-    eq(events.status, "published"),
-    scope === "upcoming"
-      ? gte(events.startsAt, boundary)
-      : lt(events.startsAt, boundary),
-  ];
+  const conditions = [];
+
+  if (status) conditions.push(eq(events.status, status));
+  if (scope === "upcoming") conditions.push(gte(events.startsAt, boundary));
+  if (scope === "past") conditions.push(lt(events.startsAt, boundary));
 
   if (filters.organs.length > 0) {
     conditions.push(inArray(organs.code, filters.organs));
@@ -91,6 +100,7 @@ function baseSelect() {
       techSupport: events.techSupport,
       status: events.status,
       notes: events.notes,
+      recurrenceGroupId: events.recurrenceGroupId,
       organCode: organs.code,
       organName: organs.name,
       organColor: organs.colorHex,
@@ -123,15 +133,25 @@ function toListItem(row: RawRow): EventListItem {
     organName: row.organName,
     organColor: row.organColor,
     status: row.status,
+    recurrenceGroupId: row.recurrenceGroupId,
   };
 }
 
 export async function listEvents(
   filters: Filters,
-  scope: "upcoming" | "past",
-  pageSize = 50,
+  scope: Scope,
+  options: {
+    pageSize?: number;
+    /** «all» нужен только админке — публичные страницы видят опубликованное. */
+    status?: "draft" | "published" | "cancelled" | "all";
+  } = {},
 ): Promise<{ items: EventListItem[]; total: number; pageCount: number }> {
-  const where = buildConditions(filters, scope);
+  const { pageSize = 50, status = "published" } = options;
+  const where = buildConditions(
+    filters,
+    scope,
+    status === "all" ? undefined : status,
+  );
   const offset = (filters.page - 1) * pageSize;
 
   const [rows, totals] = await Promise.all([

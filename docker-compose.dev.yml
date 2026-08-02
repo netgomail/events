@@ -1,7 +1,7 @@
 # Только база — приложение при разработке запускается локально (npm run dev).
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:18.4-alpine
     container_name: action-planner-db-dev
     environment:
       POSTGRES_USER: planner
@@ -11,7 +11,10 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - planner_dev_data:/var/lib/postgresql/data
+      # PostgreSQL 18+ хранит данные в подкаталоге с номером версии,
+      # поэтому том монтируется на /var/lib/postgresql, а не на .../data —
+      # иначе образ не находит свой каталог и не стартует.
+      - planner_dev_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U planner -d action_planner"]
       interval: 5s
