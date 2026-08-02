@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { eventAttendees, events, organs, people, venues } from "@/db/schema";
 import type { Filters } from "@/lib/filters";
-import { dayKey, fromLocalParts, startOfTodayLocal } from "@/lib/time";
+import { fromLocalParts, monthKey, startOfTodayLocal } from "@/lib/time";
 
 export type EventListItem = {
   id: number;
@@ -21,6 +21,8 @@ export type EventListItem = {
   organColor: string;
   status: "draft" | "published" | "cancelled";
   recurrenceGroupId: string | null;
+  /** Заполняется отдельно через attachAttendees: listEvents их не выбирает. */
+  attendees?: string[];
 };
 
 export type EventDetail = EventListItem & {
@@ -28,7 +30,7 @@ export type EventDetail = EventListItem & {
   attendees: string[];
 };
 
-export type DayGroup = { key: string; date: Date; events: EventListItem[] };
+export type MonthGroup = { key: string; date: Date; events: EventListItem[] };
 
 /** people джойнится дважды: как проводящий и как ответственный. */
 const chairPerson = alias(people, "chair_person");
@@ -180,11 +182,15 @@ export async function listEvents(
   };
 }
 
-/** Группирует список по дням — заголовок дня повторяет привычный формат плана. */
-export function groupByDay(items: EventListItem[]): DayGroup[] {
-  const groups = new Map<string, DayGroup>();
+/**
+ * Группировка по месяцу, а не по дню: дата каждого мероприятия видна в плитке
+ * карточки, поэтому отдельный заголовок на каждый день только разгонял список
+ * по высоте — на экране в холле помещалось три-четыре строки.
+ */
+export function groupByMonth(items: EventListItem[]): MonthGroup[] {
+  const groups = new Map<string, MonthGroup>();
   for (const item of items) {
-    const key = dayKey(item.startsAt);
+    const key = monthKey(item.startsAt);
     const group = groups.get(key);
     if (group) {
       group.events.push(item);
@@ -193,6 +199,44 @@ export function groupByDay(items: EventListItem[]): DayGroup[] {
     }
   }
   return [...groups.values()];
+}
+
+/**
+ * Присутствующие для уже выбранной страницы — одним запросом на всю страницу.
+ * В listEvents их не тянем: там пришлось бы либо джойнить и размножать строки
+ * мероприятий, ломая пагинацию, либо делать запрос на каждую строку.
+ */
+export async function attachAttendees<T extends { id: number }>(
+  items: T[],
+): Promise<(T & { attendees: string[] })[]> {
+  if (items.length === 0) return [];
+
+  const rows = await db
+    .select({
+      eventId: eventAttendees.eventId,
+      textValue: eventAttendees.textValue,
+      shortName: people.shortName,
+    })
+    .from(eventAttendees)
+    .leftJoin(people, eq(people.id, eventAttendees.personId))
+    .where(
+      inArray(
+        eventAttendees.eventId,
+        items.map((item) => item.id),
+      ),
+    )
+    .orderBy(asc(eventAttendees.sortOrder));
+
+  const byEvent = new Map<number, string[]>();
+  for (const row of rows) {
+    const name = row.shortName ?? row.textValue;
+    if (!name) continue;
+    const list = byEvent.get(row.eventId);
+    if (list) list.push(name);
+    else byEvent.set(row.eventId, [name]);
+  }
+
+  return items.map((item) => ({ ...item, attendees: byEvent.get(item.id) ?? [] }));
 }
 
 export async function getEvent(id: number): Promise<EventDetail | null> {

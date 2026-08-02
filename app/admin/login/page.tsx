@@ -25,12 +25,11 @@ export default async function LoginPage({
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <Image
-            src="/gerb.gif"
+            src="/gerb.png"
             alt=""
-            width={48}
-            height={60}
+            width={130}
+            height={160}
             className="h-14 w-auto"
-            unoptimized
           />
           <h1 className="text-lg font-semibold">Администрирование плана</h1>
           <p className="text-sm text-muted">

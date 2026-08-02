@@ -49,7 +49,7 @@ export function EventsTable({
               <tr
                 key={event.id}
                 className="print-keep align-top"
-                style={{ backgroundColor: accent.tint }}
+                style={{ backgroundColor: accent.row }}
               >
                 <td className="border border-border-subtle px-2 py-1.5 text-center tabular-nums">
                   {index + 1}

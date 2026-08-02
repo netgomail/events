@@ -7,6 +7,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
       POSTGRES_DB: ${POSTGRES_DB:-action_planner}
       TZ: ${TZ:-Asia/Yekaterinburg}
+    ports:
+      # Порт нужен локальной разработке (npm run dev идёт по localhost:5433).
+      # Привязка к 127.0.0.1 — база доступна только с этой машины, не из сети.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       # PostgreSQL 18+ хранит данные в подкаталоге с номером версии.
       - planner_data:/var/lib/postgresql

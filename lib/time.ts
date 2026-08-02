@@ -31,9 +31,65 @@ export function formatDayHeading(date: Date): string {
   return format(local(date), "d MMMM yyyy, EEEE", { locale: ru });
 }
 
-/** Короткая дата для таблицы: «03-08-2026» — как в старом плане. */
+/** Верхняя строка плитки даты: «АВГ». */
+export function formatMonthShort(date: Date): string {
+  return format(local(date), "MMM", { locale: ru }).replace(".", "").toUpperCase();
+}
+
+/** Число месяца крупно в плитке даты: «3». */
+export function formatDayNumber(date: Date): string {
+  return format(local(date), "d");
+}
+
+/** Ключ группировки по месяцу: «2026-08». */
+export function monthKey(date: Date): string {
+  return format(local(date), "yyyy-MM");
+}
+
+/** Заголовок группы месяца: «Август 2026» — именительный падеж, не «августа». */
+export function formatMonthHeading(date: Date): string {
+  const name = format(local(date), "LLLL yyyy", { locale: ru });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Начало суток по местному времени для произвольной даты. */
+function startOfDayLocal(date: Date): Date {
+  const d = local(date);
+  return new Date(
+    new TZDate(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, APP_TZ).getTime(),
+  );
+}
+
+/**
+ * Подсказка «когда»: «сегодня», «завтра», «через 5 дн.».
+ * За пределами недели возвращает пустую строку — там уже нужна точная дата,
+ * а она и так стоит в плитке слева.
+ */
+export function relativeFromNow(date: Date): string {
+  const days = Math.round(
+    (startOfDayLocal(date).getTime() - startOfTodayLocal().getTime()) / 86_400_000,
+  );
+  if (days === 0) return "сегодня";
+  if (days === 1) return "завтра";
+  if (days === -1) return "вчера";
+  if (days > 1 && days <= 7) return `через ${days} дн.`;
+  if (days < -1 && days >= -7) return `${Math.abs(days)} дн. назад`;
+  return "";
+}
+
+/** Склонение счётчика в заголовке месяца: 1 мероприятие / 2 мероприятия / 5 мероприятий. */
+export function pluralEvents(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 14) return "мероприятий";
+  if (mod10 === 1) return "мероприятие";
+  if (mod10 >= 2 && mod10 <= 4) return "мероприятия";
+  return "мероприятий";
+}
+
+/** Короткая дата для таблицы и админки: «03.08.2026». */
 export function formatLegacyDate(date: Date): string {
-  return format(local(date), "dd-MM-yyyy");
+  return format(local(date), "dd.MM.yyyy");
 }
 
 /** «14:15» */

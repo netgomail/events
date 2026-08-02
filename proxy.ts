@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth-shared";
 
 /**
- * Middleware отсекает только очевидное — запрос без cookie вообще.
- * Проверять сессию в базе здесь нельзя (edge-рантайм), поэтому настоящая
- * проверка живёт в app/admin/layout.tsx, который выполняется на сервере.
+ * Proxy отсекает только очевидное — запрос без cookie вообще.
+ * Настоящая проверка сессии живёт в app/admin/layout.tsx: держать её здесь
+ * значит ходить в базу на каждый запрос к /admin, включая статику.
  */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 
   const loginUrl = new URL("/admin/login", request.url);

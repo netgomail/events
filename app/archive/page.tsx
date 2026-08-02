@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { DaySection } from "@/components/day-section";
-import { EventFilters } from "@/components/event-filters";
+import { MonthSection } from "@/components/month-section";
+import { ListToolbar } from "@/components/list-toolbar";
 import { EventsTable } from "@/components/events-table";
 import { Pagination } from "@/components/pagination";
 import { PrintButton } from "@/components/print-button";
 import { SiteHeader } from "@/components/site-header";
 import { ViewToggle } from "@/components/view-toggle";
 import {
-  groupByDay,
+  attachAttendees,
+  groupByMonth,
   listActiveVenues,
   listEvents,
   listOrgans,
@@ -37,14 +38,22 @@ export default async function ArchivePage({
     listActiveVenues(),
   ]);
 
-  const groups = groupByDay(items);
+  // Присутствующие нужны и таблице, и карточкам, поэтому подтягиваем их
+  // до группировки — иначе карточки получили бы items без этого поля.
+  const rows = await attachAttendees(items);
+  const groups = groupByMonth(rows);
 
   return (
     <>
-      <SiteHeader active="archive" />
+      <SiteHeader />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-4 sm:px-6 sm:py-6">
-        <EventFilters organs={organs} venues={venues} total={total} />
+        <ListToolbar
+          active="archive"
+          organs={organs}
+          venues={venues}
+          total={total}
+        />
 
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted">
@@ -61,16 +70,16 @@ export default async function ArchivePage({
             По заданным условиям ничего не найдено.
           </p>
         ) : view === "table" ? (
-          <EventsTable events={items} />
+          <EventsTable events={rows} showAttendees />
         ) : (
           <>
             <div className="space-y-5 print:hidden">
               {groups.map((group) => (
-                <DaySection key={group.key} group={group} />
+                <MonthSection key={group.key} group={group} />
               ))}
             </div>
             <div className="hidden print:block">
-              <EventsTable events={items} />
+              <EventsTable events={rows} showAttendees />
             </div>
           </>
         )}

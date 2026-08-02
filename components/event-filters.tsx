@@ -1,26 +1,33 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { SearchIcon } from "@/components/icons";
 import type { Organ, Venue } from "@/db/schema";
-import { organStyle } from "@/lib/organ-style";
 
 type Props = {
   organs: Organ[];
   venues: Venue[];
-  total: number;
 };
 
-export function EventFilters({ organs, venues, total }: Props) {
+/** Пауза после последнего нажатия клавиши: за это время дописывают слово. */
+const SEARCH_DELAY_MS = 300;
+
+export function EventFilters({ organs, venues }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
 
   const selectedOrgans = (searchParams.get("organ") ?? "")
     .split(",")
     .filter(Boolean);
   const query = searchParams.get("q") ?? "";
 
-  function apply(changes: Record<string, string | undefined>) {
+  function apply(
+    changes: Record<string, string | undefined>,
+    mode: "push" | "replace" = "push",
+  ) {
     const params = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(changes)) {
       if (value) params.set(key, value);
@@ -28,8 +35,38 @@ export function EventFilters({ organs, venues, total }: Props) {
     }
     // Любая смена фильтра возвращает на первую страницу.
     params.delete("page");
-    router.push(`${pathname}?${params}`, { scroll: false });
+    const url = `${pathname}?${params}`;
+    if (mode === "replace") router.replace(url, { scroll: false });
+    else router.push(url, { scroll: false });
   }
+
+  // --- живой поиск -------------------------------------------------------
+  // Поле управляемое, а запрос уходит с паузой после набора. appliedRef хранит
+  // последнее отправленное значение: без него эффект синхронизации с адресной
+  // строкой затирал бы то, что человек печатает прямо сейчас.
+  const [draft, setDraft] = useState(query);
+  const appliedRef = useRef(query);
+
+  useEffect(() => {
+    if (query !== appliedRef.current) {
+      appliedRef.current = query;
+      setDraft(query);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    const trimmed = draft.trim();
+    if (trimmed === appliedRef.current) return;
+    const timer = setTimeout(() => {
+      appliedRef.current = trimmed;
+      // replace, а не push: иначе каждая буква оседает в истории браузера
+      // и «назад» пришлось бы жать столько раз, сколько символов набрано.
+      startTransition(() => apply({ q: trimmed || undefined }, "replace"));
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+  // -----------------------------------------------------------------------
 
   function toggleOrgan(code: string) {
     const next = selectedOrgans.includes(code)
@@ -40,81 +77,44 @@ export function EventFilters({ organs, venues, total }: Props) {
 
   const hasFilters =
     selectedOrgans.length > 0 ||
-    Boolean(searchParams.get("q")) ||
+    Boolean(query) ||
     Boolean(searchParams.get("venue")) ||
     Boolean(searchParams.get("from")) ||
     Boolean(searchParams.get("to"));
 
   const inputClass =
-    "rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent";
+    "rounded-[5px] border border-border-subtle bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent";
 
   return (
-    <div className="no-print space-y-3 rounded-lg border border-border-subtle bg-surface p-3 sm:p-4">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = new FormData(event.currentTarget).get("q");
-          apply({ q: String(value ?? "").trim() || undefined });
-        }}
-        className="flex flex-wrap items-center gap-2"
-      >
-        {/* Поле неуправляемое: key сбрасывает его при навигации «назад» и по «Сбросить». */}
-        <input
-          key={query}
-          type="search"
-          name="q"
-          defaultValue={query}
-          placeholder="Поиск по повестке, руководителю, залу"
-          aria-label="Поиск"
-          className={`${inputClass} min-w-0 flex-1 sm:min-w-[280px]`}
-        />
-        <button
-          type="submit"
-          className="rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
-        >
-          Найти
-        </button>
+    <div className="no-print rounded-[5px] border border-border-subtle bg-surface">
+      <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
+        <div className="relative min-w-0 flex-1 sm:min-w-[280px]">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Поиск по повестке, руководителю, залу"
+            aria-label="Поиск"
+            className={`${inputClass} w-full pl-9`}
+          />
+        </div>
         {hasFilters && (
           <button
             type="button"
-            onClick={() => router.push(pathname, { scroll: false })}
-            className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-muted hover:text-foreground"
+            onClick={() => {
+              appliedRef.current = "";
+              setDraft("");
+              router.push(pathname, { scroll: false });
+            }}
+            className="rounded-[5px] border border-border-subtle px-3 py-1.5 text-sm text-muted hover:text-foreground"
           >
             Сбросить
           </button>
         )}
-      </form>
-
-      {/* Легенда из старого плана, но каждая метка теперь фильтрует список. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {organs.map((organ) => {
-          const accent = organStyle(organ.code);
-          const active = selectedOrgans.includes(organ.code);
-          return (
-            <button
-              key={organ.code}
-              type="button"
-              onClick={() => toggleOrgan(organ.code)}
-              aria-pressed={active}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                active
-                  ? "border-transparent text-white"
-                  : "border-border-subtle text-muted hover:text-foreground"
-              }`}
-              style={active ? { backgroundColor: accent.stripe } : undefined}
-            >
-              <span
-                aria-hidden
-                className="h-2.5 w-2.5 rounded-full border border-black/15"
-                style={{ backgroundColor: active ? "#fff" : organ.colorHex }}
-              />
-              {organ.name}
-            </button>
-          );
-        })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle px-3 pb-3 pt-3 text-sm sm:px-4 sm:pb-4">
         <select
           value={searchParams.get("venue") ?? ""}
           onChange={(event) => apply({ venue: event.target.value || undefined })}
@@ -147,10 +147,36 @@ export function EventFilters({ organs, venues, total }: Props) {
             className={inputClass}
           />
         </label>
+      </div>
 
-        <span className="ml-auto text-muted">
-          Найдено: <b className="text-foreground tabular-nums">{total}</b>
-        </span>
+      {/* Легенда старого плана: цвет заливки строки означал, кто проводит.
+          Метки не просто поясняют цвет — по ним же список и фильтруется. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border-subtle px-3 py-3 text-xs sm:px-4">
+        <span className="text-muted">Цветовая маркировка:</span>
+        {organs.map((organ) => {
+          const active = selectedOrgans.includes(organ.code);
+          return (
+            <button
+              key={organ.code}
+              type="button"
+              onClick={() => toggleOrgan(organ.code)}
+              aria-pressed={active}
+              title={active ? "Убрать из фильтра" : "Показать только этот орган"}
+              className={`inline-flex items-center gap-1.5 rounded-[5px] px-1.5 py-1 transition-colors ${
+                active
+                  ? "bg-accent/10 font-medium text-accent"
+                  : "text-foreground hover:bg-background"
+              }`}
+            >
+              <span
+                aria-hidden
+                className="h-3.5 w-3.5 rounded-[3px] border border-border-subtle"
+                style={{ backgroundColor: organ.colorHex }}
+              />
+              {organ.name}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

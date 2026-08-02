@@ -6,10 +6,10 @@
  */
 :root {
   color-scheme: light;
-  --background: #f1f5f9;
+  --background: #e9ebf9;
   --surface: #ffffff;
-  --foreground: #0f172a;
-  --muted: #64748b;
+  --foreground: #14213f;
+  --muted: #5b6478;
   --border: #e2e8f0;
   --accent: #0b4f8a;
 }
@@ -21,8 +21,25 @@
   --color-muted: var(--muted);
   --color-border-subtle: var(--border);
   --color-accent: var(--accent);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
+  /* Geist подключается в app/layout.tsx через next/font — файлы шрифта
+     Next скачивает на сборке и раздаёт со своего домена. */
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Мягкая тень карточки: почти невидимая линия сверху + широкий рассеянный
+   ореол снизу — так карточка «лежит» на сиреневом фоне, а не вырезана из него. */
+.card-soft {
+  box-shadow:
+    0 1px 2px rgba(20, 33, 63, 0.04),
+    0 10px 28px -14px rgba(20, 33, 63, 0.22);
+}
+
+.card-soft:hover {
+  box-shadow:
+    0 1px 2px rgba(20, 33, 63, 0.05),
+    0 16px 36px -16px rgba(20, 33, 63, 0.28);
 }
 
 body {
@@ -41,6 +58,11 @@ body {
   body {
     background: #ffffff;
     font-size: 10pt;
+  }
+
+  /* Тень и скругления на бумаге только съедают тонер. */
+  .card-soft {
+    box-shadow: none !important;
   }
 
   .no-print {

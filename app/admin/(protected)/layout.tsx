@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 /**
- * Настоящая проверка доступа: middleware видит только наличие cookie,
+ * Настоящая проверка доступа: proxy.ts видит только наличие cookie,
  * а действительность сессии можно проверить лишь обращением к базе.
  *
  * Страницы /admin/login и /admin/change-password намеренно лежат вне этой

@@ -41,32 +41,6 @@ export function parseFilters(params: RawSearchParams): Filters {
   };
 }
 
-/** Строит query-string для ссылок, выбрасывая пустые значения и page=1. */
-export function buildQuery(
-  filters: Partial<Filters>,
-  overrides: Partial<Record<keyof Filters, string | number | undefined>> = {},
-): string {
-  const params = new URLSearchParams();
-  const merged: Record<string, unknown> = {
-    q: filters.q,
-    organ: filters.organs?.length ? filters.organs.join(",") : undefined,
-    venue: filters.venue,
-    from: filters.from,
-    to: filters.to,
-    view: filters.view,
-    page: filters.page,
-    ...overrides,
-  };
-
-  for (const [key, value] of Object.entries(merged)) {
-    if (value === undefined || value === "" || value === null) continue;
-    if (key === "page" && Number(value) <= 1) continue;
-    params.set(key, String(value));
-  }
-
-  const query = params.toString();
-  return query ? `?${query}` : "";
-}
 
 export function hasActiveFilters(filters: Filters): boolean {
   return Boolean(
