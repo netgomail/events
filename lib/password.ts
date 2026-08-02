@@ -1,7 +1,13 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 
-const scryptAsync = promisify(scrypt);
+// promisify выбирает перегрузку без options — приводим к нужной сигнатуре.
+const scryptAsync = promisify(scrypt) as (
+  password: string,
+  salt: Buffer,
+  keylen: number,
+  options: ScryptOptions,
+) => Promise<Buffer>;
 
 /**
  * scrypt из стандартной библиотеки Node — memory-hard KDF, не требует
@@ -13,12 +19,12 @@ const SCRYPT_PARAMS = { N: 65536, r: 8, p: 1, maxmem: 128 * 65536 * 8 * 2 };
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const derived = (await scryptAsync(
+  const derived = await scryptAsync(
     password.normalize("NFKC"),
     salt,
     KEY_LENGTH,
     SCRYPT_PARAMS,
-  )) as Buffer;
+  );
   return `scrypt$${SCRYPT_PARAMS.N}$${SCRYPT_PARAMS.r}$${SCRYPT_PARAMS.p}$${salt.toString("base64")}$${derived.toString("base64")}`;
 }
 
@@ -31,12 +37,12 @@ export async function verifyPassword(
 
   const salt = Buffer.from(saltB64, "base64");
   const expected = Buffer.from(hashB64, "base64");
-  const derived = (await scryptAsync(
+  const derived = await scryptAsync(
     password.normalize("NFKC"),
     salt,
     expected.length,
     { N: Number(n), r: Number(r), p: Number(p), maxmem: 128 * Number(n) * Number(r) * 2 },
-  )) as Buffer;
+  );
 
   return derived.length === expected.length && timingSafeEqual(derived, expected);
 }
