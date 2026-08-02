@@ -18,7 +18,7 @@ const ORGANS = [
 const VENUES = [
   { name: "малый конференц-зал (505) 5 этаж", room: "505", floor: 5, sortOrder: 1 },
   { name: "малый конференц-зал (507) 5 этаж", room: "507", floor: 5, sortOrder: 2 },
-  { name: "малый конференц-зал (506) 5 этаж", room: "506", floor: 5, sortOrder: 3 },
+  { name: "большой конференц-зал (506) 5 этаж", room: "506", floor: 5, sortOrder: 3 },
 ];
 
 async function main() {
