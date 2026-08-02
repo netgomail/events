@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-planner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: ${POSTGRES_DB:-action_planner}
+      TZ: ${TZ:-Asia/Yekaterinburg}
+    volumes:
+      # PostgreSQL 18+ хранит данные в подкаталоге с номером версии.
+      - planner_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-planner} -d ${POSTGRES_DB:-action_planner}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Одноразовый сервис: накатывает миграции и справочники, затем завершается.
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ADMIN_INITIAL_LOGIN: ${ADMIN_INITIAL_LOGIN:-admin}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?задайте ADMIN_INITIAL_PASSWORD в .env}
+      TZ: ${TZ:-Asia/Yekaterinburg}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET:?задайте SESSION_SECRET в .env}
+      TZ: ${TZ:-Asia/Yekaterinburg}
+      CONTACT_PHONE: ${CONTACT_PHONE:-}
+      CONTACT_PERSONS: ${CONTACT_PERSONS:-}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  planner_data:

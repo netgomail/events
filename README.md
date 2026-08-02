@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# План мероприятий Администрации города Губкинского
 
-## Getting Started
+Замена самописной страницы `ActionPlanner.php` (`http://10.82.210.3/web/`): публичный
+план организационных мероприятий с поиском, фильтрами и подпиской на календарь плюс
+администрирование с формой добавления.
 
-First, run the development server:
+- **Публичная часть** — `/` (актуальные) и `/archive` (прошедшие): карточки, сгруппированные
+  по дням, либо привычная девятиколоночная таблица; поиск по повестке, руководителю и залу;
+  фильтры по типу органа, залу и датам; постоянная ссылка на каждое мероприятие.
+- **Администрирование** — `/admin`: список со статусами, форма мероприятия с повторами
+  и предупреждением о занятости зала, справочники сотрудников и залов, журнал изменений.
+- **Календарь** — `/api/calendar.ics` (подписка, принимает те же фильтры) и
+  `.ics` для отдельного мероприятия.
+
+## Стек
+
+Next.js 16 (App Router, Server Actions) · React 19 · TypeScript · Tailwind CSS v4 ·
+PostgreSQL 18 · Drizzle ORM · Zod · react-hook-form.
+
+Время везде трактуется в поясе администрации — `Asia/Yekaterinburg` (UTC+5); в базе
+хранится `timestamptz`.
+
+## Запуск в Docker
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
+# обязательно заменить: POSTGRES_PASSWORD, SESSION_SECRET, ADMIN_INITIAL_PASSWORD
+# секрет удобно получить так: openssl rand -hex 32
+
+docker compose up -d --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Поднимутся три сервиса: `db` (PostgreSQL), `migrate` (одноразовый — накатывает миграции
+и справочники, затем завершается) и `app`. Приложение доступно на `http://localhost:3000`
+(порт меняется переменной `APP_PORT`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Вход в администрирование — `/admin/login` под `ADMIN_INITIAL_LOGIN`; при первом входе
+система потребует сменить временный пароль.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Перенос данных из старой системы
 
-## Learn More
+Выгрузки старых страниц лежат в `legacy/` (windows-1251). Разовый импорт:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker compose run --rm migrate npx tsx scripts/import-legacy.ts
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Скрипт идемпотентен — повторный запуск не создаёт дублей. На текущих выгрузках
+переносится 496 мероприятий, заводится 88 сотрудников; одна строка не импортируется,
+потому что обрезана в самой выгрузке (об этом печатается отчёт).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Разработка
 
-## Deploy on Vercel
+```bash
+npm install
+cp .env.example .env.local     # DATABASE_URL → localhost:5433
+npm run db:up                  # только PostgreSQL в контейнере
+npm run db:migrate
+npm run db:seed
+npm run db:import-legacy       # по желанию — данные старой системы
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Команда | Назначение |
+|---|---|
+| `npm run db:up` / `db:down` | поднять/остановить базу для разработки |
+| `npm run db:generate` | сгенерировать миграцию по изменениям `db/schema.ts` |
+| `npm run db:migrate` | накатить миграции |
+| `npm run db:seed` | типы органов, залы, первая учётная запись |
+| `npm run db:import-legacy` | импорт из `legacy/*.html` |
+| `npm run db:studio` | веб-просмотр базы |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Структура
+
+```
+app/            маршруты: публичные, /admin (группа (protected)), /api
+components/     UI; components/admin — только для администрирования
+db/             схема Drizzle, миграции, сиды
+lib/            запросы, время, ICS, аутентификация, разбор ФИО
+scripts/        разовый импорт старых выгрузок
+legacy/         исходные HTML-выгрузки старой системы
+```
+
+Ключевые места:
+
+- `db/schema.ts` — модель: мероприятия, справочники, присутствующие, сессии, журнал.
+- `lib/normalize.ts` — разбор строки «Должность Фамилия И.О.»; используется и импортом,
+  и формой, поэтому старые и новые записи ссылаются на одни карточки сотрудников.
+- `lib/events-query.ts` — единый слой выборок для публичных страниц, админки и ICS.
+- `lib/time.ts` — всё, что связано с часовым поясом и форматами «в 14:15» / «с 10:00 по 12:00».
+
+## Эксплуатация
+
+- Проба состояния: `GET /api/health` — проверяет и приложение, и соединение с базой.
+- Резервная копия: `docker compose exec db pg_dump -U planner action_planner > backup.sql`.
+- Восстановление: `docker compose exec -T db psql -U planner action_planner < backup.sql`.
+- Данные лежат в томе `planner_data`; `docker compose down` их не удаляет (удаляет `down -v`).

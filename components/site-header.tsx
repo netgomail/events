@@ -1,11 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 
-const CONTACT_PHONE = process.env.NEXT_PUBLIC_CONTACT_PHONE ?? "";
-const CONTACT_PERSONS = process.env.NEXT_PUBLIC_CONTACT_PERSONS ?? "";
-
-/** Шапка повторяет узнаваемую «шапку» старого плана: герб, заголовок, телефон. */
+/**
+ * Шапка повторяет узнаваемую «шапку» старого плана: герб, заголовок, телефон.
+ * Контакты читаются на сервере, а не через NEXT_PUBLIC_: их можно поменять
+ * переменными окружения контейнера, не пересобирая образ.
+ */
 export function SiteHeader({ active }: { active: "current" | "archive" }) {
+  const CONTACT_PHONE = process.env.CONTACT_PHONE ?? "";
+  const CONTACT_PERSONS = process.env.CONTACT_PERSONS ?? "";
+
   const linkClass = (isActive: boolean) =>
     isActive
       ? "border-accent text-accent"
