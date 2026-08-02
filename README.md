@@ -77,6 +77,8 @@ npm run dev
 | `npm run db:seed` | типы органов, залы, первая учётная запись |
 | `npm run db:import-legacy` | импорт из `legacy/*.html` |
 | `npm run db:studio` | веб-просмотр базы |
+| `npm run db:backup` | дамп базы в `backups/` с ротацией |
+| `npm run audit` | аудит production-зависимостей |
 
 ## Структура
 
@@ -100,6 +102,9 @@ legacy/         исходные HTML-выгрузки старой систем
 ## Эксплуатация
 
 - Проба состояния: `GET /api/health` — проверяет и приложение, и соединение с базой.
-- Резервная копия: `docker compose exec db pg_dump -U planner action_planner > backup.sql`.
-- Восстановление: `docker compose exec -T db psql -U planner action_planner < backup.sql`.
+- Резервная копия: `npm run db:backup` — дамп в `backups/` с ротацией (по умолчанию
+  30 дней). Для cron на хосте: `./scripts/docker-backup.sh`. Подробности и порядок
+  восстановления — в `SECURITY.md`.
+- Аудит зависимостей: `npm run audit`; в CI то же самое гоняется на push, PR и
+  еженедельно (`.github/workflows/audit.yml`). Принятые риски описаны в `SECURITY.md`.
 - Данные лежат в томе `planner_data`; `docker compose down` их не удаляет (удаляет `down -v`).

@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "audit": "npm audit --omit=dev",
+    "db:backup": "./scripts/docker-backup.sh",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose stop db",
     "db:generate": "tsx --env-file=.env.local node_modules/drizzle-kit/bin.cjs generate",
