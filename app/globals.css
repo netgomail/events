@@ -100,6 +100,27 @@ body {
     content: "";
   }
 
+  /* При открытом окне мероприятия печатается оно, а не список под ним:
+     иначе на бумагу уходило бы совсем не то, что человек видит на экране. */
+  body:has(.modal-overlay) > *:not(.modal-overlay) {
+    display: none !important;
+  }
+
+  .modal-overlay {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .modal-overlay > div {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
   @page {
     size: A4 landscape;
     margin: 12mm;

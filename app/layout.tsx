@@ -35,13 +35,19 @@ const geistMono = Geist_Mono({
 
 export default function RootLayout({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  modal,
+}: Readonly<{ children: React.ReactNode; modal: React.ReactNode }>) {
   return (
     <html
       lang="ru"
       className={`h-full ${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className="flex min-h-full flex-col antialiased">{children}</body>
+      <body className="flex min-h-full flex-col antialiased">
+        {children}
+        {/* Слот @modal: перехваченная карточка мероприятия поверх списка.
+            На обычных страницах отдаёт null (см. app/@modal/default.tsx). */}
+        {modal}
+      </body>
     </html>
   );
 }
