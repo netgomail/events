@@ -28,8 +28,9 @@ export function SiteHeader({ active }: { active: "current" | "archive" }) {
             Информация об организационных мероприятиях, проводимых
             в Администрации города
           </h1>
+          {/* Телефон для справок печатается вместе с планом — так было и в старой версии. */}
           {CONTACT_PHONE && (
-            <p className="mt-1 text-xs text-muted no-print">
+            <p className="mt-1 text-xs text-muted">
               Справки: {CONTACT_PHONE}
               {CONTACT_PERSONS && ` — ${CONTACT_PERSONS}`}
             </p>

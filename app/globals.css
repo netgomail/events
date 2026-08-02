@@ -51,18 +51,27 @@ body {
     display: block !important;
   }
 
-  .print-table {
-    display: table !important;
-  }
-
-  .print-hide-cards {
-    display: none !important;
-  }
-
   /* Мероприятие не должно разрываться между страницами. */
   .print-keep {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  /* Таблица на экране горизонтально прокручивается; на бумаге она должна
+     уместиться в лист целиком. */
+  table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 8pt;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  /* Шапка таблицы повторяется на каждом листе. */
+  thead {
+    display: table-header-group;
   }
 
   a[href]::after {

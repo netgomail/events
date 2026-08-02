@@ -4,6 +4,7 @@ import { DaySection } from "@/components/day-section";
 import { EventFilters } from "@/components/event-filters";
 import { EventsTable } from "@/components/events-table";
 import { Pagination } from "@/components/pagination";
+import { PrintButton } from "@/components/print-button";
 import { SiteHeader } from "@/components/site-header";
 import { ViewToggle } from "@/components/view-toggle";
 import {
@@ -45,11 +46,14 @@ export default async function ArchivePage({
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <EventFilters organs={organs} venues={venues} total={total} />
 
-        <div className="no-print flex items-center justify-between gap-3">
+        <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted">
             Архив за всё время, от новых к старым
           </p>
-          <ViewToggle current={view} />
+          <div className="flex items-center gap-2">
+            <PrintButton />
+            <ViewToggle current={view} />
+          </div>
         </div>
 
         {items.length === 0 ? (
@@ -59,11 +63,16 @@ export default async function ArchivePage({
         ) : view === "table" ? (
           <EventsTable events={items} />
         ) : (
-          <div className="space-y-5">
-            {groups.map((group) => (
-              <DaySection key={group.key} group={group} />
-            ))}
-          </div>
+          <>
+            <div className="space-y-5 print:hidden">
+              {groups.map((group) => (
+                <DaySection key={group.key} group={group} />
+              ))}
+            </div>
+            <div className="hidden print:block">
+              <EventsTable events={items} />
+            </div>
+          </>
         )}
 
         <Pagination
