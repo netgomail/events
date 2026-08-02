@@ -1,0 +1,22 @@
+# Только база — приложение при разработке запускается локально (npm run dev).
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: action-planner-db-dev
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: planner
+      POSTGRES_DB: action_planner
+      TZ: Asia/Yekaterinburg
+    ports:
+      - "5433:5432"
+    volumes:
+      - planner_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d action_planner"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  planner_dev_data:
