@@ -67,12 +67,13 @@ export function Modal({
         className="relative my-auto w-full max-w-3xl rounded-[5px] bg-surface p-4 shadow-xl outline-none sm:p-6"
       >
         {/* Абсолютом, а не строкой сверху: своей строкой крестик отжимал
-            содержимое вниз на всю свою высоту. */}
+            содержимое вниз. Отступы совпадают с внутренними полями окна,
+            поэтому он стоит вровень с содержимым, а не вжат в угол. */}
         <button
           type="button"
           onClick={close}
           aria-label="Закрыть"
-          className="no-print absolute right-2 top-2 rounded-[5px] px-2 py-1 text-sm leading-none text-muted hover:bg-background hover:text-foreground"
+          className="no-print absolute right-4 top-4 rounded-[5px] text-sm leading-none text-muted hover:text-foreground sm:right-6 sm:top-6"
         >
           ✕
         </button>
