@@ -42,6 +42,15 @@
     0 16px 36px -16px rgba(20, 33, 63, 0.28);
 }
 
+/*
+ * Preflight в Tailwind v4 ставит кнопкам cursor: default — по умолчанию
+ * ни одна кнопка в интерфейсе не показывала «руку», в отличие от ссылок.
+ */
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

@@ -73,7 +73,10 @@ export function Modal({
           type="button"
           onClick={close}
           aria-label="Закрыть"
-          className="no-print absolute right-4 top-4 rounded-[5px] text-sm leading-none text-muted hover:text-foreground sm:right-6 sm:top-6"
+          // Отступы на 4px меньше внутренних полей окна, а разница добрана
+          // padding-ом кнопки: сам крестик стоит вровень с содержимым,
+          // но область наведения у него больше самого значка.
+          className="no-print absolute right-3 top-3 rounded-[5px] p-1 text-sm leading-none text-muted transition-colors hover:bg-background hover:text-foreground sm:right-5 sm:top-5"
         >
           ✕
         </button>
