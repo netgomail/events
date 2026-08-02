@@ -31,9 +31,21 @@ export function EventDetail({
   const accent = organStyle(event.organCode);
   const relative = relativeFromNow(event.startsAt);
   const Heading = heading;
+  const isCancelled = event.status === "cancelled";
 
   return (
     <>
+      {/* Отмена — первое, что должен увидеть пришедший по старой ссылке,
+          поэтому она стоит выше всего остального, включая повестку. */}
+      {isCancelled && (
+        <p
+          role="status"
+          className="mb-3 rounded-[5px] bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800"
+        >
+          Мероприятие отменено
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <span
           className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium"
@@ -64,7 +76,8 @@ export function EventDetail({
           {formatDayHeading(event.startsAt)}
         </span>
         , {formatTimeRange(event.startsAt, event.endsAt)}
-        {relative && (
+        {/* У отменённого «через 4 дн.» звучит как обещание, что оно состоится. */}
+        {relative && !isCancelled && (
           <span className="ml-2 font-medium text-teal-700">{relative}</span>
         )}
       </p>

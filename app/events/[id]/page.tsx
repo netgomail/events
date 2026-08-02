@@ -22,8 +22,11 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const event = await loadEvent(Number(id));
-  if (!event) return { title: "Мероприятие не найдено" };
-  return { title: event.agenda.split("\n")[0].slice(0, 70) };
+  if (!event || event.status === "draft") {
+    return { title: "Мероприятие не найдено" };
+  }
+  const title = event.agenda.split("\n")[0].slice(0, 70);
+  return { title: event.status === "cancelled" ? `Отменено: ${title}` : title };
 }
 
 /**
@@ -36,8 +39,11 @@ export default async function EventPage({ params }: Props) {
   const eventId = Number(id);
   if (!Number.isInteger(eventId) || eventId <= 0) notFound();
 
+  // Отменённое мероприятие остаётся доступным по ссылке: её уже разослали,
+  // и «страница не найдена» вместо «отменено» — худший из возможных ответов.
+  // Черновик — другое дело, его наружу показывать нечего.
   const event = await loadEvent(eventId);
-  if (!event || event.status !== "published") notFound();
+  if (!event || event.status === "draft") notFound();
 
   const accent = organStyle(event.organCode);
   const isPast = event.startsAt < startOfTodayLocal();

@@ -21,7 +21,7 @@ export default async function EventModal({
   if (!Number.isInteger(eventId) || eventId <= 0) notFound();
 
   const event = await getEvent(eventId);
-  if (!event || event.status !== "published") notFound();
+  if (!event || event.status === "draft") notFound();
 
   const isPast = event.startsAt < startOfTodayLocal();
 
