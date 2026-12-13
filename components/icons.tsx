@@ -150,3 +150,15 @@ export function LogoutIcon({ className = "size-5" }: IconProps) {
     <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 7l5 5-5 5M20 12H9" />
   </svg>;
 }
+
+export function EditIcon({ className = "size-4" }: IconProps) {
+  return <svg {...BASE} className={className}>
+    <path d="m4 16 12-12a3 3 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
+  </svg>;
+}
+
+export function TrashIcon({ className = "size-4" }: IconProps) {
+  return <svg {...BASE} className={className}>
+    <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>
+  </svg>;
+}

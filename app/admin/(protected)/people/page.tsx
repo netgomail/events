@@ -1,93 +1,49 @@
 import type { Metadata } from "next";
-import { asc, sql } from "drizzle-orm";
+import { asc, countDistinct, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { events, people } from "@/db/schema";
-import { DirectoryForm } from "@/components/admin/directory-form";
-import { savePersonAction, togglePersonAction } from "@/app/admin/(protected)/directories/actions";
+import { eventAttendees, events, people } from "@/db/schema";
+import { Directory } from "@/components/admin/directory";
 
-export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Сотрудники" };
 
 export default async function PeoplePage() {
+  // Один сотрудник может вести мероприятие и одновременно входить в список участников.
+  const roles = db
+    .select({ personId: events.chairPersonId, eventId: events.id })
+    .from(events)
+    .unionAll(db.select({ personId: events.responsiblePersonId, eventId: events.id }).from(events))
+    .unionAll(
+      db
+        .select({ personId: eventAttendees.personId, eventId: eventAttendees.eventId })
+        .from(eventAttendees),
+    )
+    .as("roles");
   const rows = await db
     .select({
       id: people.id,
       shortName: people.shortName,
       position: people.position,
       phone: people.phone,
+      email: people.email,
       isActive: people.isActive,
-      // Сколько мероприятий ссылается на сотрудника — видно, кого нельзя терять.
-      usage: sql<number>`(
-        select count(*) from ${events}
-        where ${events.chairPersonId} = ${people.id}
-           or ${events.responsiblePersonId} = ${people.id}
-      )`,
+      usage: countDistinct(roles.eventId),
     })
     .from(people)
+    .leftJoin(roles, eq(people.id, roles.personId))
+    .groupBy(people.id)
     .orderBy(asc(people.shortName));
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-      <DirectoryForm
-        action={savePersonAction}
-        title="Добавить сотрудника"
-        submitLabel="Добавить"
-        fields={[
-          {
-            name: "shortName",
-            label: "Фамилия и инициалы",
-            placeholder: "Першин А.В.",
-            required: true,
-            hint: "Именно в этом виде фамилия попадает в план мероприятий.",
-          },
-          {
-            name: "position",
-            label: "Должность",
-            placeholder: "Заместитель главы Администрации города",
-          },
-          { name: "phone", label: "Телефон" },
-          { name: "email", label: "Электронная почта", type: "email" },
-        ]}
-      />
-
-      <div className="space-y-3">
-        <h1 className="text-lg font-semibold">
-          Сотрудники{" "}
-          <span className="text-sm font-normal text-muted tabular-nums">
-            {rows.length}
-          </span>
-        </h1>
-
-        <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-          {rows.map((person) => (
-            <li
-              key={person.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm"
-            >
-              <span className={person.isActive ? "font-medium" : "font-medium text-muted line-through"}>
-                {person.shortName}
-              </span>
-              {person.position && (
-                <span className="min-w-0 flex-1 truncate text-xs text-muted">
-                  {person.position}
-                </span>
-              )}
-              <span className="ml-auto text-xs text-muted tabular-nums">
-                мероприятий: {person.usage}
-              </span>
-              <form action={togglePersonAction}>
-                <input type="hidden" name="id" value={person.id} />
-                <button
-                  type="submit"
-                  className="rounded border border-border-subtle px-2 py-1 text-xs text-muted hover:border-accent hover:text-accent"
-                >
-                  {person.isActive ? "Скрыть" : "Вернуть"}
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Directory
+      entity="person"
+      rows={rows.map(({ id, isActive, usage, ...values }) => ({
+        id,
+        isActive,
+        usage,
+        values,
+        name: values.shortName,
+        description: values.position ?? "",
+      }))}
+    />
   );
 }

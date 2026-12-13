@@ -275,11 +275,11 @@ export async function listOrgans() {
   return db.select().from(organs).orderBy(asc(organs.sortOrder));
 }
 
-export async function listActiveVenues() {
+export async function listActiveVenues(currentVenueId?: number | null) {
   return db
     .select()
     .from(venues)
-    .where(eq(venues.isActive, true))
+    .where(or(eq(venues.isActive, true), currentVenueId ? eq(venues.id, currentVenueId) : undefined))
     .orderBy(asc(venues.sortOrder), asc(venues.name));
 }
 

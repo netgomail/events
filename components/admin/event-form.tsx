@@ -167,6 +167,7 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
               {venues.map((venue) => (
                 <option key={venue.id} value={venue.id}>
                   {venue.name}
+                  {!venue.isActive && " (скрыт)"}
                 </option>
               ))}
             </select>

@@ -40,7 +40,7 @@ export default async function EditEventPage({
   if (!row) notFound();
 
   const [options, attendeeRows] = await Promise.all([
-    eventFormOptions(),
+    eventFormOptions(row.event.venueId),
     db
       .select({ textValue: eventAttendees.textValue, shortName: people.shortName })
       .from(eventAttendees)

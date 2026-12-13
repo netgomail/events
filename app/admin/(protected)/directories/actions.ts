@@ -8,7 +8,8 @@ import { db } from "@/db";
 import { people, users, venues } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
-import { collapseWhitespace, normalizeKey, splitPositionAndName } from "@/lib/normalize";
+import { personSchema, venueSchema } from "@/lib/directory-schema";
+import { removeEntry } from "@/lib/directory-store";
 import { hashPassword } from "@/lib/password";
 
 export type DirectoryState = { error?: string; ok?: string } | undefined;
@@ -21,126 +22,105 @@ function field(formData: FormData, name: string): string {
 async function requireUser() {
   const user = await getCurrentUser();
   if (!user) redirect("/admin/login");
+  if (user.mustChangePassword) redirect("/admin/change-password");
   return user;
 }
 
-/* ---------------------------- Сотрудники ---------------------------- */
+const commandSchema = z.object({
+  entity: z.enum(["person", "venue"]),
+  action: z.enum(["create", "update", "delete", "hide", "restore"]),
+  id: z.coerce.number().int().min(1).max(2147483647).optional(),
+});
 
-export async function savePersonAction(
-  _prev: DirectoryState,
+export async function changeDirectory(
   formData: FormData,
-): Promise<DirectoryState> {
+): Promise<{ error: string } | { ok: string }> {
   const user = await requireUser();
+  const input = Object.fromEntries(formData);
+  const command = commandSchema.safeParse(input);
+  if (!command.success) return { error: "Некорректный запрос" };
+  const { entity, action, id } = command.data;
+  if ((action === "create") !== (id === undefined)) return { error: "Проверьте номер записи" };
 
-  const id = Number(field(formData, "id")) || null;
-  const shortName = collapseWhitespace(field(formData, "shortName"));
-  const position = field(formData, "position") || null;
-
-  const parsed = splitPositionAndName(shortName);
-  if (!parsed) {
-    return { error: "Укажите фамилию с инициалами, например «Першин А.В.»" };
-  }
-
-  const values = {
-    lastName: parsed.lastName,
-    shortName: parsed.shortName,
-    normalizedName: normalizeKey(parsed.shortName),
-    position,
-    phone: field(formData, "phone") || null,
-    email: field(formData, "email") || null,
-  };
-
+  const person = entity === "person";
+  const table = person ? people : venues;
+  const missing = { error: "Запись уже удалена. Обновите страницу." };
+  let result;
   try {
-    if (id) {
-      await db.update(people).set(values).where(eq(people.id, id));
-      await writeAudit({ userId: user.id, entity: "person", entityId: id, action: "update", diff: values });
-    } else {
-      const [created] = await db.insert(people).values(values).returning({ id: people.id });
-      await writeAudit({ userId: user.id, entity: "person", entityId: created.id, action: "create", diff: values });
+    result = await db.transaction(async (tx) => {
+      if (action === "delete" && id) {
+        const diff = await removeEntry(tx, entity, id);
+        if (!diff) return missing;
+        await writeAudit({ userId: user.id, entity, entityId: id, action, diff }, tx);
+        return { ok: "Запись удалена из справочника" };
+      }
+      if ((action === "hide" || action === "restore") && id) {
+        const diff = { isActive: action === "restore" };
+        const [row] = await tx
+          .update(table)
+          .set(diff)
+          .where(eq(table.id, id))
+          .returning({ id: table.id });
+        if (!row) return missing;
+        await writeAudit({ userId: user.id, entity, entityId: id, action: "update", diff }, tx);
+        return { ok: diff.isActive ? "Запись снова доступна" : "Запись скрыта" };
+      }
+
+      const parsed = (person ? personSchema : venueSchema).safeParse(input);
+      if (!parsed.success) return { error: parsed.error.issues[0].message };
+      const values = parsed.data;
+      let saved;
+      if ("shortName" in values) {
+        saved = id
+          ? await tx
+              .update(people)
+              .set(values)
+              .where(eq(people.id, id))
+              .returning({ id: people.id })
+          : await tx.insert(people).values(values).returning({ id: people.id });
+      } else {
+        saved = id
+          ? await tx
+              .update(venues)
+              .set(values)
+              .where(eq(venues.id, id))
+              .returning({ id: venues.id })
+          : await tx.insert(venues).values(values).returning({ id: venues.id });
+      }
+      if (!saved.length) return missing;
+      await writeAudit(
+        {
+          userId: user.id,
+          entity,
+          entityId: saved[0].id,
+          action: id ? "update" : "create",
+          diff: values,
+        },
+        tx,
+      );
+      return { ok: id ? "Изменения сохранены" : person ? "Сотрудник добавлен" : "Зал добавлен" };
+    });
+  } catch (error) {
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    if (cause && typeof cause === "object" && "code" in cause && cause.code === "23505") {
+      return {
+        error: person
+          ? "Сотрудник с такими фамилией и инициалами уже есть в справочнике"
+          : "Зал с таким названием уже есть в справочнике",
+      };
     }
-  } catch {
-    return { error: "Сотрудник с такой фамилией и инициалами уже есть в справочнике" };
+    return { error: "Не удалось сохранить изменения. Обновите страницу и попробуйте ещё раз." };
   }
-
-  revalidatePath("/admin/people");
-  return { ok: "Сохранено" };
-}
-
-export async function togglePersonAction(formData: FormData): Promise<void> {
-  const user = await requireUser();
-  const id = Number(formData.get("id"));
-  if (!Number.isInteger(id)) return;
-
-  const [person] = await db.select().from(people).where(eq(people.id, id)).limit(1);
-  if (!person) return;
-
-  // Сотрудников не удаляем: на них ссылаются мероприятия за все годы.
-  await db.update(people).set({ isActive: !person.isActive }).where(eq(people.id, id));
-  await writeAudit({
-    userId: user.id,
-    entity: "person",
-    entityId: id,
-    action: "update",
-    diff: { isActive: !person.isActive },
-  });
-
-  revalidatePath("/admin/people");
-}
-
-/* ------------------------------- Залы ------------------------------- */
-
-export async function saveVenueAction(
-  _prev: DirectoryState,
-  formData: FormData,
-): Promise<DirectoryState> {
-  const user = await requireUser();
-
-  const id = Number(field(formData, "id")) || null;
-  const name = collapseWhitespace(field(formData, "name"));
-  if (name.length < 3) return { error: "Укажите название зала" };
-
-  const values = {
-    name,
-    normalizedName: normalizeKey(name),
-    room: field(formData, "room") || null,
-    floor: Number(field(formData, "floor")) || null,
-    capacity: Number(field(formData, "capacity")) || null,
-  };
-
-  try {
-    if (id) {
-      await db.update(venues).set(values).where(eq(venues.id, id));
-      await writeAudit({ userId: user.id, entity: "venue", entityId: id, action: "update", diff: values });
-    } else {
-      const [created] = await db.insert(venues).values(values).returning({ id: venues.id });
-      await writeAudit({ userId: user.id, entity: "venue", entityId: created.id, action: "create", diff: values });
-    }
-  } catch {
-    return { error: "Зал с таким названием уже есть в справочнике" };
+  if ("ok" in result) {
+    revalidatePath(person ? "/admin/people" : "/admin/venues");
+    revalidatePath("/admin");
+    revalidatePath("/admin/events/new");
+    revalidatePath("/admin/events/[id]/edit", "page");
+    revalidatePath("/events/[id]", "page");
+    revalidatePath("/");
+    revalidatePath("/archive");
   }
-
-  revalidatePath("/admin/venues");
-  return { ok: "Сохранено" };
-}
-
-export async function toggleVenueAction(formData: FormData): Promise<void> {
-  const user = await requireUser();
-  const id = Number(formData.get("id"));
-  if (!Number.isInteger(id)) return;
-
-  const [venue] = await db.select().from(venues).where(eq(venues.id, id)).limit(1);
-  if (!venue) return;
-
-  await db.update(venues).set({ isActive: !venue.isActive }).where(eq(venues.id, id));
-  await writeAudit({
-    userId: user.id,
-    entity: "venue",
-    entityId: id,
-    action: "update",
-    diff: { isActive: !venue.isActive },
-  });
-
-  revalidatePath("/admin/venues");
+  return result;
 }
 
 /* --------------------------- Пользователи --------------------------- */

@@ -108,11 +108,19 @@ export async function saveEventAction(
       : [];
     if (eventId && !before) return false;
 
-    const chair = await resolveParticipant(data.chair, tx);
-    const responsible = await resolveParticipant(data.responsible, tx);
+    const chair = await resolveParticipant(data.chair, tx, before?.chairText);
+    const responsible = await resolveParticipant(data.responsible, tx, before?.responsibleText);
+    const existing =
+      before && data.attendees.length
+        ? await tx
+            .select({ text: eventAttendees.textValue })
+            .from(eventAttendees)
+            .where(eq(eventAttendees.eventId, before.id))
+        : [];
+    const freeText = new Set(existing.map((row) => row.text));
     const participants = [];
     for (const [sortOrder, raw] of data.attendees.entries()) {
-      const person = await resolveParticipant(raw, tx);
+      const person = await resolveParticipant(raw, tx, freeText.has(raw) ? raw : null);
       if (person)
         participants.push({ personId: person.personId, textValue: person.text, sortOrder });
     }

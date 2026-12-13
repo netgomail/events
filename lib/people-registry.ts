@@ -19,9 +19,15 @@ export type ResolvedParticipant =
 export async function resolveParticipant(
   raw: string,
   connection: Pick<typeof db, "select" | "insert" | "update">,
+  originalText?: string | null,
 ): Promise<ResolvedParticipant | null> {
   const value = collapseWhitespace(raw);
   if (!value) return null;
+
+  // Не восстанавливаем удалённую запись при правке повестки или времени.
+  if (originalText && collapseWhitespace(originalText) === value) {
+    return { personId: null, text: originalText };
+  }
 
   const parsed = splitPositionAndName(value);
   if (!parsed) return { personId: null, text: value };

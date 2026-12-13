@@ -22,23 +22,26 @@ const VENUES = [
 ];
 
 async function main() {
-  await db
-    .insert(organs)
-    .values(ORGANS)
-    .onConflictDoUpdate({
-      target: organs.code,
-      set: {
-        name: organs.name,
-        colorHex: organs.colorHex,
-      },
-    });
+  await db.transaction(async (tx) => {
+    const firstRun = (await tx.$count(organs)) === 0;
+    await tx
+      .insert(organs)
+      .values(ORGANS)
+      .onConflictDoUpdate({
+        target: organs.code,
+        set: {
+          name: organs.name,
+          colorHex: organs.colorHex,
+        },
+      });
 
-  await db
-    .insert(venues)
-    .values(
-      VENUES.map((v) => ({ ...v, normalizedName: normalizeKey(v.name) })),
-    )
-    .onConflictDoNothing({ target: venues.normalizedName });
+    // Повторный запуск контейнера не должен вернуть удалённые или переименованные залы.
+    if (firstRun)
+      await tx
+        .insert(venues)
+        .values(VENUES.map((v) => ({ ...v, normalizedName: normalizeKey(v.name) })))
+        .onConflictDoNothing({ target: venues.normalizedName });
+  });
 
   const login = process.env.ADMIN_INITIAL_LOGIN;
   const password = process.env.ADMIN_INITIAL_PASSWORD;
@@ -59,10 +62,7 @@ async function main() {
     console.log("ADMIN_INITIAL_LOGIN/PASSWORD не заданы — админ не создан.");
   }
 
-  const [organCount, venueCount] = await Promise.all([
-    db.$count(organs),
-    db.$count(venues),
-  ]);
+  const [organCount, venueCount] = await Promise.all([db.$count(organs), db.$count(venues)]);
   console.log(`Справочники: органов ${organCount}, залов ${venueCount}.`);
 }
 
