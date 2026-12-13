@@ -1,334 +1,199 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import type { Organ, Person, Venue } from "@/db/schema";
-import {
-  saveEventAction,
-  type EventActionState,
-} from "@/app/admin/(protected)/events/actions";
-import {
-  EMPTY_EVENT,
-  eventFormSchema,
-  type EventFormData,
-  type EventFormValues,
-} from "@/lib/event-schema";
-import { organStyle } from "@/lib/organ-style";
+import { saveEventAction } from "@/app/admin/(protected)/events/actions";
+import { eventFormSchema, type EventFormValues, type EventFormData } from "@/lib/event-schema";
+import type { eventFormOptions } from "@/lib/event-form-options";
 import { VenueConflictNotice } from "@/components/admin/venue-conflict-notice";
+import { ChevronIcon, PlusIcon } from "@/components/icons";
 
-type Props = {
-  organs: Organ[];
-  venues: Venue[];
-  people: Person[];
+type Props = Awaited<ReturnType<typeof eventFormOptions>> & {
   eventId?: number;
-  defaultValues?: EventFormValues;
+  defaultValues: EventFormValues;
 };
 
-const INPUT =
-  "w-full rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent";
-
-function Section({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
-    <fieldset className="rounded-lg border border-border-subtle bg-surface p-4">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
-      {hint && <p className="mb-3 text-xs text-muted">{hint}</p>}
-      <div className="space-y-3">{children}</div>
-    </fieldset>
+    <label className="block min-w-0 space-y-1.5 text-sm">
+      <span className="block font-medium">{label}</span>
+      {children}
+      {error && (
+        <span role="alert" className="block text-xs text-red-700">
+          {error}
+        </span>
+      )}
+    </label>
   );
 }
 
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="text-xs text-red-700">{message}</p>;
-}
-
-export function EventForm({
-  organs,
-  venues,
-  people,
-  eventId,
-  defaultValues,
-}: Props) {
-  const peopleListId = useId();
-  const [state, formAction] = useActionState<EventActionState, FormData>(
-    saveEventAction,
-    undefined,
-  );
-  const [isPending, startTransition] = useTransition();
-
-  /*
-   * register() проставляет значения через ref уже после монтирования, поэтому
-   * в серверной разметке поля оказались бы пустыми. Дублируем значения через
-   * defaultValue/defaultChecked: так форма правки корректна и до гидратации,
-   * и при отправке без JavaScript.
-   */
-  const initial = defaultValues ?? EMPTY_EVENT;
-
-  const form = useForm<EventFormValues, unknown, EventFormData>({
+export function EventForm({ organs, venues, groups, people, eventId, defaultValues }: Props) {
+  const [state, formAction] = useActionState(saveEventAction, undefined);
+  const [pending, startTransition] = useTransition();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    control,
+    formState: { errors, isSubmitting },
+  } = useForm<EventFormValues, unknown, EventFormData>({
     resolver: standardSchemaResolver(eventFormSchema),
-    defaultValues: initial,
+    defaultValues,
   });
 
-  const { register, handleSubmit, control, setValue, formState } = form;
-
-  // useWatch подписывается точечно и, в отличие от watch(), не ломает
-  // мемоизацию React Compiler.
   const live = useWatch({ control });
   const attendees = live.attendees ?? [];
-  const venueId = Number(live.venueId ?? 0);
-  const repeatMode = live.repeatMode;
-  const organId = Number(live.organId ?? 0);
+  const venueId = Number(live.venueId);
+  const [participant, setParticipant] = useState("");
+  const busy = pending || isSubmitting;
 
-  const [newAttendee, setNewAttendee] = useState("");
-
-  // Ошибки, пришедшие с сервера, показываем рядом с полями, а не общим списком.
   useEffect(() => {
     if (state?.ok === false && state.fieldErrors) {
       for (const [name, message] of Object.entries(state.fieldErrors)) {
-        form.setError(name as keyof EventFormValues, { message });
+        setError(name as keyof EventFormValues, { message });
       }
     }
-  }, [state, form]);
+  }, [state, setError]);
+
+  function withParticipant(current: string[]) {
+    const name = participant.trim();
+    if (!name || current.some((value) => value.toLowerCase() === name.toLowerCase()))
+      return current;
+    return [...current, name];
+  }
+
+  function addParticipant() {
+    setValue("attendees", withParticipant(attendees), { shouldDirty: true });
+    setParticipant("");
+  }
 
   function submit(values: EventFormData) {
-    const formData = new FormData();
-    if (eventId) formData.set("id", String(eventId));
-
+    const data = new FormData();
+    if (eventId) data.set("id", String(eventId));
     for (const [key, value] of Object.entries(values)) {
       if (key === "attendees") continue;
       if (typeof value === "boolean") {
-        if (value) formData.set(key, "on");
-      } else {
-        formData.set(key, String(value));
-      }
+        if (value) data.set(key, "on");
+      } else data.set(key, String(value));
     }
-    for (const attendee of values.attendees) formData.append("attendees", attendee);
-
-    startTransition(() => formAction(formData));
+    // Последнее введённое название сохраняется даже без отдельного нажатия «Добавить».
+    for (const value of withParticipant(values.attendees)) data.append("attendees", value);
+    startTransition(() => formAction(data));
   }
-
-  function addAttendee() {
-    const value = newAttendee.trim();
-    if (!value) return;
-    setValue("attendees", [...attendees, value], { shouldDirty: true });
-    setNewAttendee("");
-  }
-
-  const errors = formState.errors;
-  const busy = isPending || formState.isSubmitting;
 
   return (
-    /*
-     * action и onSubmit одновременно: с JS обработчик RHF отменяет событие,
-     * показывает ошибки на месте и сам вызывает действие; без JS браузер
-     * отправляет форму напрямую, и валидация отрабатывает на сервере.
-     */
-    <form action={formAction} onSubmit={handleSubmit(submit)} className="space-y-4">
-      {/* Подсказки со списком сотрудников — общий datalist на все поля с ФИО. */}
-      <datalist id={peopleListId}>
-        {people.map((person) => (
-          <option
-            key={person.id}
-            value={
-              person.position
-                ? `${person.position} ${person.shortName}`
-                : person.shortName
-            }
-          />
+    <form action={formAction} onSubmit={handleSubmit(submit)} className="space-y-3">
+      {eventId && <input type="hidden" name="id" value={eventId} />}
+      <datalist id="people">
+        {people.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id="participants">
+        {[...new Set([...groups, ...people])].map((name) => (
+          <option key={name} value={name} />
         ))}
       </datalist>
 
-      <Section
-        title="Кто проводит"
-        hint="Цвет определяет, как мероприятие выделяется в общем плане."
-      >
-        <div className="flex flex-wrap gap-2">
-          {organs.map((organ) => {
-            const accent = organStyle(organ.code);
-            const active = organId === organ.id;
-            return (
-              <label
-                key={organ.id}
-                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-                  active ? "border-transparent text-white" : "border-border-subtle"
-                }`}
-                style={active ? { backgroundColor: accent.stripe } : undefined}
-              >
-                <input
-                  type="radio"
-                  value={organ.id}
-                  defaultChecked={Number(initial.organId) === organ.id}
-                  className="sr-only"
-                  {...register("organId")}
-                />
-                <span
-                  aria-hidden
-                  className="h-3 w-3 rounded-full border border-black/20"
-                  style={{ backgroundColor: organ.colorHex }}
-                />
-                {organ.name}
-              </label>
-            );
-          })}
-        </div>
-        <FieldError message={errors.organId?.message} />
-
-        <div className="space-y-1">
-          <label htmlFor="chair" className="block text-sm font-medium">
-            Руководитель или орган
-          </label>
-          <input
-            id="chair"
-            list={peopleListId}
-            placeholder="Начальник УДИК Худышева О.М. либо Дума города Губкинского"
-            defaultValue={initial.chair}
-            className={INPUT}
-            {...register("chair")}
+      <section className="panel space-y-4 p-4 sm:p-5">
+        <Field label="Повестка дня" error={errors.agenda?.message}>
+          <textarea
+            rows={2}
+            maxLength={4000}
+            placeholder="Название мероприятия и вопросы для обсуждения"
+            className="field block resize-y"
+            defaultValue={defaultValues.agenda}
+            {...register("agenda")}
           />
-          <p className="text-xs text-muted">
-            Если строка заканчивается фамилией с инициалами, запись свяжется
-            с карточкой сотрудника, иначе сохранится как наименование органа.
-          </p>
-          <FieldError message={errors.chair?.message} />
-        </div>
-      </Section>
-
-      <Section title="Повестка дня">
-        <textarea
-          id="agenda"
-          rows={5}
-          placeholder={"1. Первый вопрос\n2. Второй вопрос"}
-          defaultValue={initial.agenda}
-          className={`${INPUT} resize-y`}
-          {...register("agenda")}
-        />
-        <FieldError message={errors.agenda?.message} />
-      </Section>
-
-      <Section title="Когда">
-        <div className="flex flex-wrap gap-3">
-          <div className="space-y-1">
-            <label htmlFor="date" className="block text-sm font-medium">
-              Дата
-            </label>
-            <input
-              id="date"
-              type="date"
-              defaultValue={initial.date}
-              className={INPUT}
-              {...register("date")}
-            />
-            <FieldError message={errors.date?.message} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_2fr]">
+          <div className="col-span-2 sm:col-span-1">
+            <Field label="Кто проводит" error={errors.organId?.message}>
+              <select
+                className="field"
+                defaultValue={String(defaultValues.organId)}
+                {...register("organId")}
+              >
+                <option value="0">Выберите орган</option>
+                {organs.map((organ) => (
+                  <option key={organ.id} value={organ.id}>
+                    {organ.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
-          <div className="space-y-1">
-            <label htmlFor="startTime" className="block text-sm font-medium">
-              Начало
-            </label>
+          <div className="col-span-2 sm:col-span-1">
+            <Field label="Руководитель или орган" error={errors.chair?.message}>
+              <input
+                list="people"
+                maxLength={300}
+                placeholder="Фамилия и инициалы или название органа"
+                className="field"
+                defaultValue={defaultValues.chair}
+                {...register("chair")}
+              />
+            </Field>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
+            <Field label="Дата" error={errors.date?.message}>
+              <input
+                type="date"
+                className="field"
+                defaultValue={defaultValues.date}
+                {...register("date")}
+              />
+            </Field>
+          </div>
+          <Field label="Начало (UTC+5)" error={errors.startTime?.message}>
             <input
-              id="startTime"
               type="time"
-              defaultValue={initial.startTime}
-              className={INPUT}
+              className="field"
+              defaultValue={defaultValues.startTime}
               {...register("startTime")}
             />
-            <FieldError message={errors.startTime?.message} />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="endTime" className="block text-sm font-medium">
-              Окончание
-            </label>
+          </Field>
+          <Field label="Окончание" error={errors.endTime?.message}>
             <input
-              id="endTime"
               type="time"
-              defaultValue={initial.endTime}
-              className={INPUT}
+              className="field"
+              defaultValue={defaultValues.endTime}
               {...register("endTime")}
             />
-            <p className="text-xs text-muted">Не обязательно</p>
-            <FieldError message={errors.endTime?.message} />
-          </div>
+          </Field>
         </div>
-
-        {!eventId && (
-          <div className="rounded-md border border-border-subtle p-3">
-            <label className="flex items-center gap-2 text-sm">
+        <div className={venueId ? "" : "grid gap-3 sm:grid-cols-2"}>
+          <Field label="Зал" error={errors.venueId?.message}>
+            <select
+              className="field"
+              defaultValue={String(defaultValues.venueId)}
+              {...register("venueId")}
+            >
+              <option value="0">Другое место</option>
+              {venues.map((venue) => (
+                <option key={venue.id} value={venue.id}>
+                  {venue.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {!venueId && (
+            <Field label="Место проведения" error={errors.venueText?.message}>
               <input
-                type="checkbox"
-                checked={repeatMode === "weekly"}
-                onChange={(event) =>
-                  setValue("repeatMode", event.target.checked ? "weekly" : "none")
-                }
+                className="field"
+                placeholder="Адрес или кабинет"
+                maxLength={300}
+                defaultValue={defaultValues.venueText}
+                {...register("venueText")}
               />
-              Повторять регулярно
-            </label>
-
-            {repeatMode === "weekly" && (
-              <div className="mt-3 flex flex-wrap items-end gap-3">
-                <div className="space-y-1">
-                  <label htmlFor="repeatInterval" className="block text-xs text-muted">
-                    Каждые (недель)
-                  </label>
-                  <input
-                    id="repeatInterval"
-                    type="number"
-                    min={1}
-                    max={12}
-                    className={`${INPUT} w-24`}
-                    {...register("repeatInterval")}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="repeatUntil" className="block text-xs text-muted">
-                    По дату включительно
-                  </label>
-                  <input
-                    id="repeatUntil"
-                    type="date"
-                    className={INPUT}
-                    {...register("repeatUntil")}
-                  />
-                  <FieldError message={errors.repeatUntil?.message} />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </Section>
-
-      <Section title="Где">
-        <select
-          defaultValue={String(initial.venueId ?? 0)}
-          className={INPUT}
-          {...register("venueId")}
-        >
-          <option value={0}>Другое место (указать вручную)</option>
-          {venues.map((venue) => (
-            <option key={venue.id} value={venue.id}>
-              {venue.name}
-            </option>
-          ))}
-        </select>
-
-        {venueId === 0 && (
-          <input
-            placeholder="Место проведения"
-            defaultValue={initial.venueText}
-            className={INPUT}
-            {...register("venueText")}
-          />
-        )}
-        <FieldError message={errors.venueId?.message} />
-
+            </Field>
+          )}
+        </div>
         <VenueConflictNotice
           venueId={venueId}
           date={live.date}
@@ -336,134 +201,177 @@ export function EventForm({
           endTime={live.endTime}
           excludeId={eventId}
         />
-      </Section>
-
-      <Section title="Ответственный за проведение">
-        <input
-          list={peopleListId}
-          placeholder="Созонтова А.В."
-          defaultValue={initial.responsible}
-          className={INPUT}
-          {...register("responsible")}
-        />
-      </Section>
-
-      <Section
-        title="Список присутствующих"
-        hint="Можно указывать как конкретных сотрудников, так и группы: «Члены комиссии»."
-      >
-        {attendees.length > 0 && (
-          <ul className="space-y-1">
-            {attendees.map((attendee, index) => (
-              <li
-                key={`${attendee}-${index}`}
-                className="flex items-center gap-2 rounded-md border border-border-subtle px-2 py-1 text-sm"
-              >
-                {/* Участники живут в состоянии формы — без скрытого поля
-                    отправка без JS потеряла бы их. */}
-                <input type="hidden" name="attendees" value={attendee} />
-                <span className="flex-1">{attendee}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setValue(
-                      "attendees",
-                      attendees.filter((_, i) => i !== index),
-                      { shouldDirty: true },
-                    )
-                  }
-                  className="text-muted hover:text-red-700"
-                  aria-label={`Убрать ${attendee}`}
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="flex gap-2">
-          <input
-            list={peopleListId}
-            value={newAttendee}
-            onChange={(event) => setNewAttendee(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addAttendee();
-              }
-            }}
-            placeholder="Добавить участника"
-            className={INPUT}
-          />
-          <button
-            type="button"
-            onClick={addAttendee}
-            className="shrink-0 rounded-md border border-border-subtle px-3 text-sm hover:border-accent hover:text-accent"
-          >
-            Добавить
-          </button>
-        </div>
-      </Section>
-
-      <Section title="Сопровождение">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            defaultChecked={Boolean(initial.mediaCoverage)}
-            {...register("mediaCoverage")}
-          />
-          СМИ, видео- и фотосъёмка
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            defaultChecked={Boolean(initial.techSupport)}
-            {...register("techSupport")}
-          />
-          Звуковая и видеотрансляция
-        </label>
-        <div className="space-y-1">
-          <label htmlFor="notes" className="block text-sm font-medium">
-            Примечание
+        <div className="space-y-2">
+          <label htmlFor="participant" className="block text-sm font-medium">
+            Организации и участники
           </label>
-          <textarea
-            id="notes"
-            rows={2}
-            defaultValue={initial.notes}
-            className={`${INPUT} resize-y`}
-            {...register("notes")}
-          />
+          <div className="flex gap-2">
+            <input
+              className="field"
+              id="participant"
+              name="attendees"
+              list="participants"
+              value={participant}
+              maxLength={300}
+              placeholder="Выберите из списка или введите название"
+              onChange={(event) => setParticipant(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addParticipant();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="control"
+              aria-label="Добавить участника"
+              onClick={addParticipant}
+            >
+              <PlusIcon className="size-4" />
+              <span className="hidden sm:inline">Добавить</span>
+            </button>
+          </div>
+          {attendees.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {attendees.map((name, index) => (
+                <li
+                  key={index}
+                  className="flex max-w-full items-center gap-2 rounded-lg bg-blue-50 px-2.5 py-1 text-sm text-accent"
+                >
+                  <input type="hidden" name="attendees" value={name} />
+                  <span className="wrap-anywhere">{name}</span>
+                  <button
+                    type="button"
+                    className="px-1 text-lg"
+                    aria-label={`Убрать ${name}`}
+                    onClick={() =>
+                      setValue(
+                        "attendees",
+                        attendees.filter((_, i) => i !== index),
+                        { shouldDirty: true },
+                      )
+                    }
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </Section>
+      </section>
+
+      <details
+        className="panel group p-4 sm:px-5"
+        open={Boolean(
+          defaultValues.responsible ||
+          defaultValues.mediaCoverage ||
+          defaultValues.techSupport ||
+          defaultValues.notes,
+        )}
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">
+          {eventId
+            ? "Ответственный, сопровождение и примечание"
+            : "Ответственный, повторы, сопровождение и примечание"}
+          <ChevronIcon className="size-4 shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="mt-4 space-y-4 text-sm">
+          <Field label="Ответственный за проведение" error={errors.responsible?.message}>
+            <input
+              className="field"
+              list="people"
+              maxLength={300}
+              defaultValue={defaultValues.responsible}
+              {...register("responsible")}
+            />
+          </Field>
+          {!eventId && (
+            <>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={live.repeatMode === "weekly"}
+                  onChange={(e) => setValue("repeatMode", e.target.checked ? "weekly" : "none")}
+                />
+                Повторять регулярно
+              </label>
+              {live.repeatMode === "weekly" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Интервал в неделях" error={errors.repeatInterval?.message}>
+                    <input
+                      className="field"
+                      type="number"
+                      min={1}
+                      max={12}
+                      {...register("repeatInterval")}
+                    />
+                  </Field>
+                  <Field label="Повторять по дату включительно" error={errors.repeatUntil?.message}>
+                    <input className="field" type="date" {...register("repeatUntil")} />
+                  </Field>
+                </div>
+              )}
+            </>
+          )}
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                defaultChecked={defaultValues.mediaCoverage}
+                {...register("mediaCoverage")}
+              />{" "}
+              СМИ, фото- и видеосъёмка
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                defaultChecked={defaultValues.techSupport}
+                {...register("techSupport")}
+              />{" "}
+              Трансляция
+            </label>
+          </div>
+          <Field label="Примечание" error={errors.notes?.message}>
+            <textarea
+              className="field"
+              rows={2}
+              maxLength={2000}
+              defaultValue={defaultValues.notes}
+              {...register("notes")}
+            />
+          </Field>
+        </div>
+      </details>
 
       {state?.ok === false && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {state.error}
         </p>
       )}
-
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border-subtle bg-background/95 py-3 backdrop-blur">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-background/95 py-3 backdrop-blur">
         <button
           type="submit"
+          name="status"
+          value="published"
           onClick={() => setValue("status", "published")}
           disabled={busy}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+          className="primary"
         >
           {busy ? "Сохраняем…" : "Опубликовать"}
         </button>
         <button
           type="submit"
+          name="status"
+          value="draft"
           onClick={() => setValue("status", "draft")}
           disabled={busy}
-          className="rounded-md border border-border-subtle px-4 py-2 text-sm hover:border-accent hover:text-accent disabled:opacity-60"
+          className="control"
         >
           Сохранить черновик
         </button>
-        <Link
-          href="/admin"
-          className="rounded-md px-4 py-2 text-sm text-muted hover:text-foreground"
-        >
+        <Link href="/admin" className="ml-auto px-2 text-sm text-muted hover:text-foreground">
           Отмена
         </Link>
       </div>

@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { eventAttendees, events, people, venues } from "@/db/schema";
+import { eventAttendees, events, people } from "@/db/schema";
 import { EventForm } from "@/components/admin/event-form";
 import { DeleteEventButtons } from "@/components/admin/delete-event-buttons";
-import { listOrgans } from "@/lib/events-query";
+import { eventFormOptions } from "@/lib/event-form-options";
 import type { EventFormValues } from "@/lib/event-schema";
 import { participantToInput } from "@/lib/people-registry";
 import { toDateInputValue, toTimeInputValue } from "@/lib/time";
@@ -42,18 +42,8 @@ export default async function EditEventPage({
 
   if (!row) notFound();
 
-  const [organs, venueList, peopleList, attendeeRows] = await Promise.all([
-    listOrgans(),
-    db
-      .select()
-      .from(venues)
-      .where(eq(venues.isActive, true))
-      .orderBy(asc(venues.sortOrder), asc(venues.name)),
-    db
-      .select()
-      .from(people)
-      .where(eq(people.isActive, true))
-      .orderBy(asc(people.shortName)),
+  const [options, attendeeRows] = await Promise.all([
+    eventFormOptions(),
     db
       .select({ textValue: eventAttendees.textValue, shortName: people.shortName })
       .from(eventAttendees)
@@ -91,12 +81,12 @@ export default async function EditEventPage({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
         <Link href="/admin" className="text-sm text-muted hover:text-accent">
           ← К списку мероприятий
         </Link>
-        <h1 className="mt-1 text-lg font-semibold">Правка мероприятия</h1>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight">Правка мероприятия</h1>
         {event.recurrenceGroupId && (
           <p className="mt-1 text-xs text-muted">
             Мероприятие входит в серию повторов. Правка меняет только эту запись.
@@ -105,9 +95,7 @@ export default async function EditEventPage({
       </div>
 
       <EventForm
-        organs={organs}
-        venues={venueList}
-        people={peopleList}
+        {...options}
         eventId={eventId}
         defaultValues={defaultValues}
       />

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Смена пароля" };
 
-export default async function ChangePasswordPage() {
+export default async function ChangePasswordPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/admin/login");
 
@@ -20,7 +20,7 @@ export default async function ChangePasswordPage() {
             ? "Учётная запись создана с временным паролем — задайте постоянный."
             : "Задайте новый пароль. Все текущие сессии будут завершены."}
         </p>
-        <ChangePasswordForm />
+        <ChangePasswordForm next={(await searchParams).next} />
       </div>
     </main>
   );

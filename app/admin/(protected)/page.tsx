@@ -88,7 +88,7 @@ export default async function AdminEventsPage({
       )}
 
       <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border-subtle bg-surface p-3">
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {SCOPES.map((item) => (
             <Link
               key={item.value}
@@ -104,7 +104,7 @@ export default async function AdminEventsPage({
           ))}
         </div>
 
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {STATUSES.map((item) => (
             <Link
               key={item.value}
@@ -120,7 +120,7 @@ export default async function AdminEventsPage({
           ))}
         </div>
 
-        <form className="ml-auto flex gap-2">
+        <form className="ml-auto flex min-w-0 gap-2">
           <input type="hidden" name="scope" value={scope} />
           <input type="hidden" name="status" value={status} />
           <input
@@ -128,7 +128,7 @@ export default async function AdminEventsPage({
             name="q"
             defaultValue={filters.q ?? ""}
             placeholder="Поиск"
-            className="rounded-md border border-border-subtle px-3 py-1.5 text-sm outline-none focus:border-accent"
+            className="min-w-0 rounded-md border border-border-subtle px-3 py-1.5 text-sm outline-none focus:border-accent"
           />
           <button
             type="submit"

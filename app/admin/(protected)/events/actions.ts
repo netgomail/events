@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { diffOf, writeAudit } from "@/lib/audit";
 import { eventFormSchema, type EventFormData } from "@/lib/event-schema";
 import { resolveParticipant } from "@/lib/people-registry";
-import { fromLocalParts } from "@/lib/time";
+import { dayKey, fromLocalParts } from "@/lib/time";
 
 export type EventActionState =
   | { ok: true; createdCount: number }
@@ -67,52 +67,18 @@ function seriesDates(data: EventFormData): string[] {
   return dates;
 }
 
-async function buildValues(data: EventFormData, date: string) {
-  const chair = await resolveParticipant(data.chair);
-  const responsible = await resolveParticipant(data.responsible);
-
-  return {
-    organId: data.organId,
-    chairPersonId: chair?.personId ?? null,
-    chairText: chair?.text ?? null,
-    agenda: data.agenda,
-    startsAt: fromLocalParts(date, data.startTime),
-    endsAt: data.endTime ? fromLocalParts(date, data.endTime) : null,
-    venueId: data.venueId > 0 ? data.venueId : null,
-    venueText: data.venueId > 0 ? null : data.venueText || null,
-    responsiblePersonId: responsible?.personId ?? null,
-    responsibleText: responsible?.text ?? null,
-    mediaCoverage: data.mediaCoverage,
-    techSupport: data.techSupport,
-    status: data.status,
-    notes: data.notes || null,
-  };
-}
-
-async function replaceAttendees(eventId: number, values: string[]) {
-  await db.delete(eventAttendees).where(eq(eventAttendees.eventId, eventId));
-  if (values.length === 0) return;
-
-  const rows = [];
-  for (const [index, value] of values.entries()) {
-    const resolved = await resolveParticipant(value);
-    if (!resolved) continue;
-    rows.push({
-      eventId,
-      personId: resolved.personId,
-      textValue: resolved.text,
-      sortOrder: index,
-    });
-  }
-  if (rows.length > 0) await db.insert(eventAttendees).values(rows);
+async function requireEditor() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/admin/login");
+  if (user.mustChangePassword) redirect("/admin/change-password");
+  return user;
 }
 
 export async function saveEventAction(
   _prev: EventActionState,
   formData: FormData,
 ): Promise<EventActionState> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/admin/login");
+  const user = await requireEditor();
 
   const parsed = parseForm(formData);
   if (!parsed.success) {
@@ -128,65 +94,90 @@ export async function saveEventAction(
   const idValue = field(formData, "id");
   const eventId = idValue ? Number(idValue) : null;
 
-  if (eventId) {
-    const [before] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
-    if (!before) return { ok: false, error: "Мероприятие не найдено" };
-
-    const values = await buildValues(data, data.date);
-    await db
-      .update(events)
-      .set({ ...values, updatedBy: user.id, updatedAt: new Date() })
-      .where(eq(events.id, eventId));
-    await replaceAttendees(eventId, data.attendees);
-
-    await writeAudit({
-      userId: user.id,
-      entity: "event",
-      entityId: eventId,
-      action: "update",
-      diff: diffOf(before as unknown as Record<string, unknown>, values),
-    });
-  } else {
-    const dates = seriesDates(data);
-    // Общий идентификатор нужен только настоящей серии — одиночную запись
-    // не помечаем, иначе «удалить серию» будет предлагаться на пустом месте.
-    const groupId = dates.length > 1 ? randomUUID() : null;
-
-    for (const date of dates) {
-      const values = await buildValues(data, date);
-      const [created] = await db
-        .insert(events)
-        .values({
-          ...values,
-          recurrenceGroupId: groupId,
-          createdBy: user.id,
-          updatedBy: user.id,
-        })
-        .returning({ id: events.id });
-
-      await replaceAttendees(created.id, data.attendees);
-      await writeAudit({
-        userId: user.id,
-        entity: "event",
-        entityId: created.id,
-        action: "create",
-        diff: values,
-      });
-    }
-
-    revalidatePath("/");
-    revalidatePath("/admin");
-    redirect(`/admin?created=${dates.length}`);
+  if (eventId !== null && (!Number.isSafeInteger(eventId) || eventId <= 0)) {
+    return { ok: false, error: "Некорректный номер мероприятия" };
   }
+  const dates = eventId ? [data.date] : seriesDates(data);
+  const groupId = dates.length > 1 ? randomUUID() : null;
 
+  // Серия, участники и журнал фиксируются только вместе. Участники одинаковы
+  // во всей серии, поэтому достаточно найти их в справочнике один раз.
+  const saved = await db.transaction(async (tx) => {
+    const [before] = eventId
+      ? await tx.select().from(events).where(eq(events.id, eventId)).for("update")
+      : [];
+    if (eventId && !before) return false;
+
+    const chair = await resolveParticipant(data.chair, tx);
+    const responsible = await resolveParticipant(data.responsible, tx);
+    const participants = [];
+    for (const [sortOrder, raw] of data.attendees.entries()) {
+      const person = await resolveParticipant(raw, tx);
+      if (person)
+        participants.push({ personId: person.personId, textValue: person.text, sortOrder });
+    }
+    for (const date of dates) {
+      const values = {
+        organId: data.organId,
+        chairPersonId: chair?.personId ?? null,
+        chairText: chair?.text ?? null,
+        agenda: data.agenda,
+        startsAt: fromLocalParts(date, data.startTime),
+        endsAt: data.endTime ? fromLocalParts(date, data.endTime) : null,
+        venueId: data.venueId || null,
+        venueText: data.venueId ? null : data.venueText || null,
+        responsiblePersonId: responsible?.personId ?? null,
+        responsibleText: responsible?.text ?? null,
+        mediaCoverage: data.mediaCoverage,
+        techSupport: data.techSupport,
+        status: data.status,
+        notes: data.notes || null,
+        updatedBy: user.id,
+      };
+      let id: number;
+      if (before) {
+        id = before.id;
+        await tx
+          .update(events)
+          .set({ ...values, updatedAt: new Date() })
+          .where(eq(events.id, id));
+        await tx.delete(eventAttendees).where(eq(eventAttendees.eventId, id));
+      } else {
+        const [created] = await tx
+          .insert(events)
+          .values({ ...values, recurrenceGroupId: groupId, createdBy: user.id })
+          .returning({ id: events.id });
+        id = created.id;
+      }
+      if (participants.length) {
+        await tx
+          .insert(eventAttendees)
+          .values(participants.map((row) => ({ ...row, eventId: id })));
+      }
+      await writeAudit(
+        {
+          userId: user.id,
+          entity: "event",
+          entityId: id,
+          action: before ? "update" : "create",
+          diff: before ? diffOf<Record<string, unknown>>(before, values) : values,
+        },
+        tx,
+      );
+    }
+    return true;
+  });
+
+  if (!saved) return { ok: false, error: "Мероприятие не найдено" };
   revalidatePath("/");
+  revalidatePath("/archive");
   revalidatePath("/admin");
-  redirect(`/admin?updated=1`);
+  const scope = data.date < dayKey(new Date()) ? "&scope=past" : "";
+  redirect(`/admin?${eventId ? "updated=1" : "created=" + dates.length}${scope}`);
 }
 
 export async function setEventStatusAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/admin/login");
+  const user = await requireEditor();
 
   const id = Number(formData.get("id"));
   const status = String(formData.get("status"));
@@ -216,8 +207,7 @@ export async function setEventStatusAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteEventAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/admin/login");
+  const user = await requireEditor();
 
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id)) return;
@@ -233,8 +223,7 @@ export async function deleteEventAction(formData: FormData): Promise<void> {
 
 /** Удаляет всю серию повторов целиком. */
 export async function deleteSeriesAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/admin/login");
+  const user = await requireEditor();
 
   const groupId = String(formData.get("groupId") ?? "");
   if (!groupId) return;
@@ -259,8 +248,7 @@ export async function deleteSeriesAction(formData: FormData): Promise<void> {
 
 /** Дублирование: типовые совещания отличаются только датой. */
 export async function duplicateEventAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/admin/login");
+  const user = await requireEditor();
 
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id)) return;
@@ -286,10 +274,7 @@ export async function duplicateEventAction(formData: FormData): Promise<void> {
     })
     .returning({ id: events.id });
 
-  const attendees = await db
-    .select()
-    .from(eventAttendees)
-    .where(eq(eventAttendees.eventId, id));
+  const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.eventId, id));
 
   if (attendees.length > 0) {
     await db.insert(eventAttendees).values(

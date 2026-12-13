@@ -78,15 +78,16 @@ export async function loginAction(
     .set({ lastLoginAt: new Date() })
     .where(eq(users.id, user.id));
 
-  const target = user.mustChangePassword
-    ? "/admin/change-password"
-    : sanitizeNext(parsed.data.next);
+  const target = sanitizeNext(parsed.data.next);
+  if (user.mustChangePassword) {
+    redirect(`/admin/change-password?next=${encodeURIComponent(target)}`);
+  }
   redirect(target);
 }
 
 /** Открытый редирект недопустим: принимаем только внутренние пути админки. */
 function sanitizeNext(next: string): string {
-  if (!next.startsWith("/admin") || next.startsWith("//")) return "/admin";
+  if (!/^\/admin(?:\/[a-z0-9-]+)*$/.test(next)) return "/admin";
   return next;
 }
 
@@ -141,5 +142,5 @@ export async function changePasswordAction(
   await revokeUserSessions(user.id);
   await createSession(user.id);
 
-  redirect("/admin");
+  redirect(sanitizeNext(field(formData, "next")));
 }

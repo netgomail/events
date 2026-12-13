@@ -27,7 +27,7 @@ export function AdminShell({
             План мероприятий · администрирование
           </Link>
 
-          <nav className="flex gap-4 text-sm">
+          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             {items.map((item) => (
               <Link
                 key={item.href}
@@ -39,7 +39,7 @@ export function AdminShell({
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
             <Link href="/" className="text-muted hover:text-accent">
               Публичный план
             </Link>

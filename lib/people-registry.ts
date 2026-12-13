@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import type { db } from "@/db";
 import { people } from "@/db/schema";
 import { collapseWhitespace, normalizeKey, splitPositionAndName } from "@/lib/normalize";
 
@@ -18,6 +18,7 @@ export type ResolvedParticipant =
  */
 export async function resolveParticipant(
   raw: string,
+  connection: Pick<typeof db, "select" | "insert" | "update">,
 ): Promise<ResolvedParticipant | null> {
   const value = collapseWhitespace(raw);
   if (!value) return null;
@@ -26,7 +27,7 @@ export async function resolveParticipant(
   if (!parsed) return { personId: null, text: value };
 
   const key = normalizeKey(parsed.shortName);
-  const [existing] = await db
+  const [existing] = await connection
     .select({ id: people.id, position: people.position })
     .from(people)
     .where(eq(people.normalizedName, key))
@@ -35,7 +36,7 @@ export async function resolveParticipant(
   if (existing) {
     // Должность могли уточнить прямо в форме — сохраняем свежую.
     if (parsed.position && parsed.position !== existing.position) {
-      await db
+      await connection
         .update(people)
         .set({ position: parsed.position })
         .where(eq(people.id, existing.id));
@@ -43,7 +44,7 @@ export async function resolveParticipant(
     return { personId: existing.id, text: null };
   }
 
-  const [created] = await db
+  const [created] = await connection
     .insert(people)
     .values({
       lastName: parsed.lastName,

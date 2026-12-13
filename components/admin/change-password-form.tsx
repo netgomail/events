@@ -23,7 +23,7 @@ const FIELDS = [
   { name: "confirmPassword", label: "Повторите новый пароль", autoComplete: "new-password" },
 ];
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ next }: { next?: string }) {
   const [state, formAction] = useActionState<ActionState, FormData>(
     changePasswordAction,
     undefined,
@@ -34,6 +34,7 @@ export function ChangePasswordForm() {
       action={formAction}
       className="space-y-3 rounded-lg border border-border-subtle bg-surface p-5"
     >
+      <input type="hidden" name="next" value={next ?? "/admin"} />
       {FIELDS.map((field) => (
         <div key={field.name} className="space-y-1">
           <label htmlFor={field.name} className="block text-sm font-medium">

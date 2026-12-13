@@ -8,14 +8,17 @@ type Action = "create" | "update" | "delete";
  * Кто, что и когда изменил. Для муниципального реестра это требование
  * к прослеживаемости, а не удобство разработчика.
  */
-export async function writeAudit(params: {
-  userId: number;
-  entity: string;
-  entityId: number | null;
-  action: Action;
-  diff?: unknown;
-}): Promise<void> {
-  await db.insert(auditLog).values({
+export async function writeAudit(
+  params: {
+    userId: number;
+    entity: string;
+    entityId: number | null;
+    action: Action;
+    diff?: unknown;
+  },
+  connection: Pick<typeof db, "insert"> = db,
+): Promise<void> {
+  await connection.insert(auditLog).values({
     userId: params.userId,
     entity: params.entity,
     entityId: params.entityId,
