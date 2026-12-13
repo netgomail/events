@@ -130,7 +130,6 @@ export function startOfTodayLocal(): Date {
   return new Date(tzDate.getTime());
 }
 
-/** «Обновлено: 18:44:18» в подвале публичной страницы. */
-export function formatUpdatedAt(date: Date): string {
-  return format(local(date), "HH:mm:ss");
+export function formatWeekday(date: Date): string {
+  return format(local(date), "EEEE", { locale: ru });
 }

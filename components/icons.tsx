@@ -102,3 +102,45 @@ export function VideoIcon({ className = "h-3 w-3" }: IconProps) {
     </svg>
   );
 }
+
+export function CalendarIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...BASE} className={className}>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2" />
+    </svg>
+  );
+}
+
+export function PlusIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...BASE} className={className}>
+      <path d="M5 12h14M12 5v14" />
+    </svg>
+  );
+}
+
+export function PrinterIcon({ className = "size-4" }: IconProps) {
+  return (
+    <svg {...BASE} className={className}>
+      <path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zm10-3h1" />
+    </svg>
+  );
+}
+
+export function ListIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...BASE} className={className}>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5" />
+    </svg>
+  );
+}
+
+export function TableIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...BASE} className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M3 14h18M10 9v11" />
+    </svg>
+  );
+}

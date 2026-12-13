@@ -1,9 +1,22 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { eventAttendees, events, organs, people, venues } from "@/db/schema";
 import type { Filters } from "@/lib/filters";
-import { fromLocalParts, monthKey, startOfTodayLocal } from "@/lib/time";
+import { APP_TZ, monthKey, fromLocalParts, startOfTodayLocal } from "@/lib/time";
 
 export type EventListItem = {
   id: number;
@@ -60,11 +73,23 @@ function buildConditions(
   if (filters.venue) {
     conditions.push(eq(events.venueId, filters.venue));
   }
+  if (filters.group) {
+    conditions.push(
+      exists(
+        db
+          .select({ id: eventAttendees.id })
+          .from(eventAttendees)
+          .where(
+            and(eq(eventAttendees.eventId, events.id), eq(eventAttendees.textValue, filters.group)),
+          ),
+      ),
+    );
+  }
   if (filters.from) {
     conditions.push(gte(events.startsAt, fromLocalParts(filters.from, "00:00")));
   }
   if (filters.to) {
-    conditions.push(lte(events.startsAt, fromLocalParts(filters.to, "23:59")));
+    conditions.push(lt(events.startsAt, fromLocalParts(filters.to, "24:00")));
   }
   if (filters.q) {
     const like = `%${filters.q}%`;
@@ -77,6 +102,19 @@ function buildConditions(
         sql`${chairPerson.shortName} ILIKE ${like}`,
         sql`${events.chairText} ILIKE ${like}`,
         sql`${venues.name} ILIKE ${like}`,
+        sql`${events.venueText} ILIKE ${like}`,
+        exists(
+          db
+            .select({ id: eventAttendees.id })
+            .from(eventAttendees)
+            .leftJoin(people, eq(people.id, eventAttendees.personId))
+            .where(
+              and(
+                eq(eventAttendees.eventId, events.id),
+                sql`coalesce(${people.shortName}, ${eventAttendees.textValue}) ILIKE ${like}`,
+              ),
+            ),
+        ),
       )!,
     );
   }
@@ -111,10 +149,7 @@ function baseSelect() {
     .innerJoin(organs, eq(organs.id, events.organId))
     .leftJoin(chairPerson, eq(chairPerson.id, events.chairPersonId))
     .leftJoin(venues, eq(venues.id, events.venueId))
-    .leftJoin(
-      responsiblePerson,
-      eq(responsiblePerson.id, events.responsiblePersonId),
-    );
+    .leftJoin(responsiblePerson, eq(responsiblePerson.id, events.responsiblePersonId));
 }
 
 type RawRow = Awaited<ReturnType<ReturnType<typeof baseSelect>["execute"]>>[number];
@@ -144,34 +179,25 @@ export async function listEvents(
   scope: Scope,
   options: {
     pageSize?: number;
+    ascending?: boolean;
     /** «all» нужен только админке — публичные страницы видят опубликованное. */
     status?: "draft" | "published" | "cancelled" | "all";
   } = {},
 ): Promise<{ items: EventListItem[]; total: number; pageCount: number }> {
   const { pageSize = 50, status = "published" } = options;
-  const where = buildConditions(
-    filters,
-    scope,
-    status === "all" ? undefined : status,
-  );
+  const where = buildConditions(filters, scope, status === "all" ? undefined : status);
   const offset = (filters.page - 1) * pageSize;
 
   const [rows, totals] = await Promise.all([
     baseSelect()
       .where(where)
       .orderBy(
-        scope === "upcoming" ? asc(events.startsAt) : desc(events.startsAt),
+        scope === "upcoming" || options.ascending ? asc(events.startsAt) : desc(events.startsAt),
         asc(events.id),
       )
       .limit(pageSize)
       .offset(offset),
-    db
-      .select({ value: count() })
-      .from(events)
-      .innerJoin(organs, eq(organs.id, events.organId))
-      .leftJoin(chairPerson, eq(chairPerson.id, events.chairPersonId))
-      .leftJoin(venues, eq(venues.id, events.venueId))
-      .where(where),
+    db.select({ value: count() }).from(baseSelect().where(where).as("matches")),
   ]);
 
   const total = totals[0]?.value ?? 0;
@@ -182,11 +208,6 @@ export async function listEvents(
   };
 }
 
-/**
- * Группировка по месяцу, а не по дню: дата каждого мероприятия видна в плитке
- * карточки, поэтому отдельный заголовок на каждый день только разгонял список
- * по высоте — на экране в холле помещалось три-четыре строки.
- */
 export function groupByMonth(items: EventListItem[]): MonthGroup[] {
   const groups = new Map<string, MonthGroup>();
   for (const item of items) {
@@ -272,4 +293,24 @@ export async function listActiveVenues() {
     .from(venues)
     .where(eq(venues.isActive, true))
     .orderBy(asc(venues.sortOrder), asc(venues.name));
+}
+
+// Календарь учитывает поиск и участников по обе стороны от сегодняшней даты.
+// Даты самого фильтра намеренно убираем, чтобы можно было выбрать соседний день.
+export async function listEventDays(filters: Filters) {
+  const where = buildConditions({ ...filters, from: undefined, to: undefined }, "all", "published");
+  const matches = baseSelect().where(where).as("matches");
+  const day = sql<string>`to_char(${matches.startsAt} at time zone ${APP_TZ}, 'YYYY-MM-DD')`;
+  const rows = await db.selectDistinct({ day }).from(matches);
+  return rows.map((row) => row.day);
+}
+
+export async function listParticipantGroups() {
+  const rows = await db
+    .selectDistinct({ name: eventAttendees.textValue })
+    .from(eventAttendees)
+    .innerJoin(events, eq(events.id, eventAttendees.eventId))
+    .where(and(eq(events.status, "published"), isNotNull(eventAttendees.textValue)))
+    .orderBy(eventAttendees.textValue);
+  return rows.flatMap(({ name }) => (name && name.length <= 300 ? [name] : []));
 }

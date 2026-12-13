@@ -1,10 +1,11 @@
 "use client";
 
+import { ListIcon, TableIcon } from "@/components/icons";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { persistViewPreference, type ViewMode } from "@/lib/view-preference";
 
 const OPTIONS: { value: ViewMode; label: string }[] = [
-  { value: "cards", label: "Карточки" },
+  { value: "cards", label: "Список" },
   { value: "table", label: "Таблица" },
 ];
 
@@ -22,7 +23,7 @@ export function ViewToggle({ current }: { current: ViewMode }) {
 
   return (
     <div
-      className="inline-flex rounded-md border border-border-subtle bg-surface p-0.5"
+      className="inline-flex rounded-lg border border-border-subtle bg-surface p-1"
       role="group"
       aria-label="Вид списка"
     >
@@ -31,14 +32,14 @@ export function ViewToggle({ current }: { current: ViewMode }) {
           key={option.value}
           type="button"
           onClick={() => select(option.value)}
+          aria-label={option.label}
+          title={option.label}
           aria-pressed={current === option.value}
-          className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
-            current === option.value
-              ? "bg-accent text-white"
-              : "text-muted hover:text-foreground"
+          className={`grid h-[30px] w-9 place-items-center rounded-md transition-colors ${
+            current === option.value ? "bg-blue-50 text-accent" : "text-muted hover:text-foreground"
           }`}
         >
-          {option.label}
+          {option.value === "cards" ? <ListIcon /> : <TableIcon />}
         </button>
       ))}
     </div>

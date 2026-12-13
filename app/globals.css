@@ -6,12 +6,12 @@
  */
 :root {
   color-scheme: light;
-  --background: #e9ebf9;
+  --background: #f4f6fa;
   --surface: #ffffff;
-  --foreground: #14213f;
-  --muted: #5b6478;
-  --border: #e2e8f0;
-  --accent: #0b4f8a;
+  --foreground: #14243e;
+  --muted: #56677e;
+  --border: #dce3ed;
+  --accent: #1858c8;
 }
 
 @theme inline {
@@ -28,25 +28,32 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-/* Мягкая тень карточки: почти невидимая линия сверху + широкий рассеянный
-   ореол снизу — так карточка «лежит» на сиреневом фоне, а не вырезана из него. */
-.card-soft {
-  box-shadow:
-    0 1px 2px rgba(20, 33, 63, 0.04),
-    0 10px 28px -14px rgba(20, 33, 63, 0.22);
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-border-subtle bg-surface;
+    box-shadow: 0 2px 4px rgb(20 36 62 / 3%);
+  }
+
+  .control, .primary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors;
+  }
+
+  .control {
+    @apply border-border-subtle bg-surface text-foreground hover:border-accent/50 hover:text-accent;
+  }
+
+  .primary {
+    @apply border-accent bg-accent px-4 text-white hover:bg-blue-800 disabled:opacity-60;
+  }
+
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm outline-none placeholder:text-slate-500 focus:border-accent focus:ring-2 focus:ring-accent/15;
+  }
 }
 
-/*
- * На наведении тень не разрастается, а добавляется чёткая обводка в акцентном
- * цвете. Разросшаяся тень на плотном списке читалась как размытие: карточка
- * будто расфокусировалась, а не отозвалась. Обводка при этом ничего не двигает
- * — соседние карточки остаются на месте.
- */
-.card-soft:hover {
-  box-shadow:
-    0 0 0 1px rgba(11, 79, 138, 0.35),
-    0 1px 2px rgba(20, 33, 63, 0.04),
-    0 10px 28px -14px rgba(20, 33, 63, 0.22);
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /*
@@ -77,7 +84,7 @@ body {
   }
 
   /* Тень и скругления на бумаге только съедают тонер. */
-  .card-soft {
+  .panel {
     box-shadow: none !important;
   }
 

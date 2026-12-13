@@ -8,15 +8,10 @@ export const filtersSchema = z.object({
   q: z.string().trim().max(200).optional(),
   /** Коды органов через запятую: «head,duma». */
   organ: z.string().trim().optional(),
+  group: z.string().trim().max(300).optional(),
   venue: z.coerce.number().int().positive().optional(),
-  from: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  to: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   view: z.enum(["cards", "table"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
@@ -41,9 +36,13 @@ export function parseFilters(params: RawSearchParams): Filters {
   };
 }
 
-
 export function hasActiveFilters(filters: Filters): boolean {
   return Boolean(
-    filters.q || filters.organs.length || filters.venue || filters.from || filters.to,
+    filters.q ||
+    filters.group ||
+    filters.organs.length ||
+    filters.venue ||
+    filters.from ||
+    filters.to,
   );
 }
