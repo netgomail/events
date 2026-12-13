@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useForm, useWatch } from "react-hook-form";
+import { ParticipantInput } from "@/components/admin/participant-input";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { saveEventAction } from "@/app/admin/(protected)/events/actions";
 import { eventFormSchema, type EventFormValues, type EventFormData } from "@/lib/event-schema";
@@ -44,6 +45,8 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
     defaultValues,
   });
 
+  const { field: chair } = useController({ control, name: "chair" });
+  const { field: responsible } = useController({ control, name: "responsible" });
   const live = useWatch({ control });
   const attendees = live.attendees ?? [];
   const venueId = Number(live.venueId);
@@ -58,15 +61,15 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
     }
   }, [state, setError]);
 
-  function withParticipant(current: string[]) {
-    const name = participant.trim();
+  function withParticipant(current: string[], input = participant) {
+    const name = input.trim();
     if (!name || current.some((value) => value.toLowerCase() === name.toLowerCase()))
       return current;
     return [...current, name];
   }
 
-  function addParticipant() {
-    setValue("attendees", withParticipant(attendees), { shouldDirty: true });
+  function addParticipant(input: string) {
+    setValue("attendees", withParticipant(attendees, input), { shouldDirty: true });
     setParticipant("");
   }
 
@@ -87,17 +90,6 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
   return (
     <form action={formAction} onSubmit={handleSubmit(submit)} className="space-y-3">
       {eventId && <input type="hidden" name="id" value={eventId} />}
-      <datalist id="people">
-        {people.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-      <datalist id="participants">
-        {[...new Set([...groups, ...people])].map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-
       <section className="panel space-y-4 p-4 sm:p-5">
         <Field label="Повестка дня" error={errors.agenda?.message}>
           <textarea
@@ -127,16 +119,13 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
             </Field>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <Field label="Руководитель или орган" error={errors.chair?.message}>
-              <input
-                list="people"
-                maxLength={300}
-                placeholder="Фамилия и инициалы или название органа"
-                className="field"
-                defaultValue={defaultValues.chair}
-                {...register("chair")}
-              />
-            </Field>
+            <ParticipantInput
+              {...chair}
+              label="Руководитель или орган"
+              options={people}
+              placeholder="Введите фамилию, должность или название органа"
+              error={errors.chair?.message}
+            />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -202,31 +191,21 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
           excludeId={eventId}
         />
         <div className="space-y-2">
-          <label htmlFor="participant" className="block text-sm font-medium">
-            Организации и участники
-          </label>
-          <div className="flex gap-2">
-            <input
-              className="field"
-              id="participant"
+          <div className="flex items-end gap-2">
+            <ParticipantInput
               name="attendees"
-              list="participants"
+              label="Организации и участники"
+              options={[...people, ...groups.map((name) => ({ name }))]}
               value={participant}
-              maxLength={300}
-              placeholder="Выберите из списка или введите название"
-              onChange={(event) => setParticipant(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  addParticipant();
-                }
-              }}
+              onChange={setParticipant}
+              onAdd={addParticipant}
+              placeholder="Введите фамилию или название организации"
             />
             <button
               type="button"
-              className="control"
+              className="control min-h-11"
               aria-label="Добавить участника"
-              onClick={addParticipant}
+              onClick={() => addParticipant(participant)}
             >
               <PlusIcon className="size-4" />
               <span className="hidden sm:inline">Добавить</span>
@@ -278,15 +257,14 @@ export function EventForm({ organs, venues, groups, people, eventId, defaultValu
           <ChevronIcon className="size-4 shrink-0 group-open:rotate-180" />
         </summary>
         <div className="mt-4 space-y-4 text-sm">
-          <Field label="Ответственный за проведение" error={errors.responsible?.message}>
-            <input
-              className="field"
-              list="people"
-              maxLength={300}
-              defaultValue={defaultValues.responsible}
-              {...register("responsible")}
-            />
-          </Field>
+          <ParticipantInput
+            {...responsible}
+            value={responsible.value ?? ""}
+            label="Ответственный за проведение"
+            options={people}
+            placeholder="Введите фамилию или должность"
+            error={errors.responsible?.message}
+          />
           {!eventId && (
             <>
               <label className="flex items-center gap-2">

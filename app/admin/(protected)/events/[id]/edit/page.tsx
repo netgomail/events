@@ -9,7 +9,6 @@ import { EventForm } from "@/components/admin/event-form";
 import { DeleteEventButtons } from "@/components/admin/delete-event-buttons";
 import { eventFormOptions } from "@/lib/event-form-options";
 import type { EventFormValues } from "@/lib/event-schema";
-import { participantToInput } from "@/lib/people-registry";
 import { toDateInputValue, toTimeInputValue } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Правка мероприятия" };
@@ -30,9 +29,7 @@ export default async function EditEventPage({
     .select({
       event: events,
       chairShortName: chairPerson.shortName,
-      chairPosition: chairPerson.position,
       responsibleShortName: responsiblePerson.shortName,
-      responsiblePosition: responsiblePerson.position,
     })
     .from(events)
     .leftJoin(chairPerson, eq(chairPerson.id, events.chairPersonId))
@@ -56,18 +53,14 @@ export default async function EditEventPage({
 
   const defaultValues: EventFormValues = {
     organId: event.organId,
-    chair: participantToInput(row.chairShortName, row.chairPosition, event.chairText),
+    chair: row.chairShortName ?? event.chairText ?? "",
     agenda: event.agenda,
     date: toDateInputValue(event.startsAt),
     startTime: toTimeInputValue(event.startsAt),
     endTime: event.endsAt ? toTimeInputValue(event.endsAt) : "",
     venueId: event.venueId ?? 0,
     venueText: event.venueText ?? "",
-    responsible: participantToInput(
-      row.responsibleShortName,
-      row.responsiblePosition,
-      event.responsibleText,
-    ),
+    responsible: row.responsibleShortName ?? event.responsibleText ?? "",
     attendees: attendeeRows
       .map((a) => a.shortName ?? a.textValue)
       .filter((v): v is string => Boolean(v)),

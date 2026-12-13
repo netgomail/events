@@ -56,13 +56,3 @@ export async function resolveParticipant(
 
   return { personId: created.id, text: null };
 }
-
-/** Как показать сотрудника в поле формы: «Начальник УДИК Худышева О.М.». */
-export function participantToInput(
-  shortName: string | null,
-  position: string | null,
-  fallbackText: string | null,
-): string {
-  if (!shortName) return fallbackText ?? "";
-  return position ? `${position} ${shortName}` : shortName;
-}

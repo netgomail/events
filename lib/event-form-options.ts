@@ -19,7 +19,7 @@ export async function eventFormOptions() {
   return {
     organs,
     venues,
-    people: names.map(({ name, position }) => (position ? `${position} ${name}` : name)),
+    people: names,
     groups,
   };
 }
