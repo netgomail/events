@@ -1,11 +1,7 @@
 import Link from "next/link";
-import {
-  duplicateEventAction,
-  setEventStatusAction,
-} from "@/app/admin/(protected)/events/actions";
+import { duplicateEventAction, setEventStatusAction } from "@/app/admin/(protected)/events/actions";
 import type { EventListItem } from "@/lib/events-query";
-import { organStyle } from "@/lib/organ-style";
-import { formatLegacyDate, formatTimeRange } from "@/lib/time";
+import { EventCard } from "@/components/event-card";
 
 const STATUS_LABEL: Record<EventListItem["status"], string> = {
   draft: "Черновик",
@@ -36,7 +32,7 @@ function ActionButton({
       {status && <input type="hidden" name="status" value={status} />}
       <button
         type="submit"
-        className="rounded border border-border-subtle px-2 py-1 text-xs text-muted hover:border-accent hover:text-accent"
+        className="rounded-md px-2 py-1.5 text-xs font-medium text-muted hover:bg-background hover:text-accent"
       >
         {children}
       </button>
@@ -45,80 +41,42 @@ function ActionButton({
 }
 
 export function AdminEventRow({ event }: { event: EventListItem }) {
-  const accent = organStyle(event.organCode);
-
+  const href = `/admin/events/${event.id}/edit`;
+  const published = event.status === "published";
   return (
-    <li
-      className="rounded-lg border border-border-subtle bg-surface p-3"
-      style={{ borderLeft: `4px solid ${accent.stripe}` }}
-    >
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="w-32 shrink-0 text-sm tabular-nums">
-          <div className="font-medium">{formatLegacyDate(event.startsAt)}</div>
-          <div className="text-xs text-muted">
-            {formatTimeRange(event.startsAt, event.endsAt)}
+    <EventCard
+      event={event}
+      href={href}
+      actions={
+        <div className="mx-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-border-subtle py-2 lg:mx-0 lg:mr-3 lg:shrink-0 lg:flex-col lg:items-end lg:border-t-0 lg:border-l lg:py-0 lg:pl-3">
+          <div className="flex items-center gap-2">
+            {event.recurrenceGroupId && <span className="text-xs text-muted">Серия</span>}
+            <span
+              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_CLASS[event.status]}`}
+            >
+              {STATUS_LABEL[event.status]}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Link
+              href={href}
+              className="rounded-md px-2 py-1.5 text-xs font-medium text-accent hover:bg-blue-50"
+            >
+              Изменить
+            </Link>
+            <ActionButton action={duplicateEventAction} eventId={event.id}>
+              Дублировать
+            </ActionButton>
+            <ActionButton
+              action={setEventStatusAction}
+              eventId={event.id}
+              status={published ? "cancelled" : "published"}
+            >
+              {published ? "Отменить" : "Опубликовать"}
+            </ActionButton>
           </div>
         </div>
-
-        <div className="min-w-0 flex-1">
-          <Link
-            href={`/admin/events/${event.id}/edit`}
-            className="block whitespace-pre-line text-sm font-medium hover:text-accent hover:underline"
-          >
-            {event.agenda.split("\n")[0]}
-          </Link>
-          <p className="mt-0.5 text-xs text-muted">
-            {event.chair}
-            {event.venue && ` · ${event.venue}`}
-            {event.responsible && ` · отв. ${event.responsible}`}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            className={`rounded px-2 py-0.5 text-[11px] font-medium ${STATUS_CLASS[event.status]}`}
-          >
-            {STATUS_LABEL[event.status]}
-          </span>
-          {event.recurrenceGroupId && (
-            <span
-              className="rounded border border-border-subtle px-2 py-0.5 text-[11px] text-muted"
-              title="Входит в серию повторов"
-            >
-              серия
-            </span>
-          )}
-
-          <Link
-            href={`/admin/events/${event.id}/edit`}
-            className="rounded border border-border-subtle px-2 py-1 text-xs text-muted hover:border-accent hover:text-accent"
-          >
-            Править
-          </Link>
-
-          <ActionButton action={duplicateEventAction} eventId={event.id}>
-            Дублировать
-          </ActionButton>
-
-          {event.status === "published" ? (
-            <ActionButton
-              action={setEventStatusAction}
-              eventId={event.id}
-              status="cancelled"
-            >
-              Отменить
-            </ActionButton>
-          ) : (
-            <ActionButton
-              action={setEventStatusAction}
-              eventId={event.id}
-              status="published"
-            >
-              Опубликовать
-            </ActionButton>
-          )}
-        </div>
-      </div>
-    </li>
+      }
+    />
   );
 }

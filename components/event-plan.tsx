@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { EventMonth } from "@/components/event-month";
 import { EventCard } from "@/components/event-card";
 import { PrintedPlan } from "@/components/printed-plan";
 import { EventsTable } from "@/components/events-table";
@@ -16,7 +17,7 @@ import {
   listOrgans,
 } from "@/lib/events-query";
 import { hasActiveFilters, parseFilters, type RawSearchParams } from "@/lib/filters";
-import { dayKey, formatMonthHeading, formatTime, pluralEvents } from "@/lib/time";
+import { dayKey, formatTime, pluralEvents } from "@/lib/time";
 import { normalizeView, VIEW_COOKIE } from "@/lib/view-preference";
 
 export async function EventPlan({
@@ -91,19 +92,7 @@ export async function EventPlan({
             <>
               <div className="space-y-3 print:hidden">
                 {groupByMonth(rows).map((group) => (
-                  <section key={group.key}>
-                    <div className="sticky top-0 z-10 flex items-center gap-3 bg-background/95 py-2 backdrop-blur">
-                      <h2 className="text-[15px] font-semibold">
-                        {formatMonthHeading(group.date)}
-                      </h2>
-                      <span
-                        className="rounded-md bg-slate-200/70 px-2 text-xs font-medium text-muted tabular-nums"
-                        title="На этой странице"
-                      >
-                        {group.events.length}
-                      </span>
-                      <span className="h-px flex-1 bg-border-subtle" />
-                    </div>
+                  <EventMonth key={group.key} group={group}>
                     {view === "table" ? (
                       <EventsTable group={group} />
                     ) : (
@@ -113,7 +102,7 @@ export async function EventPlan({
                         ))}
                       </div>
                     )}
-                  </section>
+                  </EventMonth>
                 ))}
               </div>
               <PrintedPlan events={rows} />

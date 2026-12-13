@@ -8,7 +8,7 @@ import type { RawSearchParams } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Вход в администрирование" };
+export const metadata: Metadata = { title: "Вход в кабинет сотрудника" };
 
 export default async function LoginPage({
   searchParams,
@@ -31,7 +31,7 @@ export default async function LoginPage({
             height={160}
             className="h-14 w-auto"
           />
-          <h1 className="text-lg font-semibold">Администрирование плана</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Кабинет сотрудника</h1>
           <p className="text-sm text-muted">
             Администрация города Губкинского
           </p>

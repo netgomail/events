@@ -1,64 +1,49 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { User } from "@/db/schema";
 import { logoutAction } from "@/app/admin/actions";
+import { AdminNav } from "@/components/admin/admin-nav";
+import { CalendarIcon, LogoutIcon } from "@/components/icons";
 
-const NAV = [
-  { href: "/admin", label: "Мероприятия" },
-  { href: "/admin/people", label: "Сотрудники" },
-  { href: "/admin/venues", label: "Залы" },
-];
-
-const ADMIN_ONLY = [{ href: "/admin/users", label: "Пользователи" }];
-
-export function AdminShell({
-  user,
-  children,
-}: {
-  user: User;
-  children: React.ReactNode;
-}) {
-  const items = user.role === "admin" ? [...NAV, ...ADMIN_ONLY] : NAV;
-
+export function AdminShell({ user, children }: { user: User; children: React.ReactNode }) {
   return (
     <>
       <header className="border-b border-border-subtle bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <Link href="/admin" className="font-semibold text-accent">
-            План мероприятий · администрирование
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6 xl:gap-x-8">
+          <Link
+            href="/admin"
+            className="flex items-center gap-3 font-semibold tracking-tight sm:text-lg"
+          >
+            <Image
+              src="/gerb.png"
+              alt=""
+              width={130}
+              height={160}
+              className="h-10 w-auto"
+              priority
+            />
+            Кабинет сотрудника
           </Link>
-
-          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            {items.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="text-muted hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
-            <Link href="/" className="text-muted hover:text-accent">
-              Публичный план
+          <AdminNav canManageUsers={user.role === "admin"} />
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/" className="control" aria-label="Публичный план" title="Публичный план">
+              <CalendarIcon className="size-4" />
+              <span className="hidden sm:inline">Публичный план</span>
             </Link>
-            <span className="text-muted">{user.fullName}</span>
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="rounded-md border border-border-subtle px-3 py-1 text-muted hover:text-foreground"
+                aria-label="Выйти"
+                title={`Выйти · ${user.fullName}`}
+                className="grid size-10 place-items-center rounded-lg text-muted hover:bg-background hover:text-foreground"
               >
-                Выйти
+                <LogoutIcon />
               </button>
             </form>
           </div>
         </div>
       </header>
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
-        {children}
-      </main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">{children}</main>
     </>
   );
 }

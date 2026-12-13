@@ -14,9 +14,6 @@ export type DirectoryField = {
   hint?: string;
 };
 
-const INPUT =
-  "w-full rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent";
-
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
@@ -50,7 +47,7 @@ export function DirectoryForm({
   return (
     <form
       action={formAction}
-      className="space-y-3 rounded-lg border border-border-subtle bg-surface p-4"
+      className="panel space-y-3 p-4"
     >
       <h2 className="text-sm font-semibold">{title}</h2>
 
@@ -60,7 +57,7 @@ export function DirectoryForm({
             {field.label}
           </label>
           {field.options ? (
-            <select id={field.name} name={field.name} className={INPUT}>
+            <select id={field.name} name={field.name} className="field">
               {field.options.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -74,7 +71,7 @@ export function DirectoryForm({
               type={field.type ?? "text"}
               placeholder={field.placeholder}
               required={field.required}
-              className={INPUT}
+              className="field"
             />
           )}
           {field.hint && <p className="text-xs text-muted">{field.hint}</p>}

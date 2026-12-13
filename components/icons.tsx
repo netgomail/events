@@ -144,3 +144,9 @@ export function TableIcon({ className = "size-5" }: IconProps) {
     </svg>
   );
 }
+
+export function LogoutIcon({ className = "size-5" }: IconProps) {
+  return <svg {...BASE} className={className}>
+    <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 7l5 5-5 5M20 12H9" />
+  </svg>;
+}

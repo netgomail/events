@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  MapPinIcon,
-  RadioIcon,
-  UserIcon,
-  UsersIcon,
-  VideoIcon,
-} from "@/components/icons";
+import { MapPinIcon, RadioIcon, UserIcon, UsersIcon, VideoIcon } from "@/components/icons";
 import type { EventListItem } from "@/lib/events-query";
 import { organStyle } from "@/lib/organ-style";
 import {
@@ -16,16 +10,24 @@ import {
   relativeFromNow,
 } from "@/lib/time";
 
-export function EventCard({ event }: { event: EventListItem }) {
+export function EventCard({
+  event,
+  href = `/events/${event.id}`,
+  actions,
+}: {
+  event: EventListItem;
+  href?: string;
+  actions?: React.ReactNode;
+}) {
   const accent = organStyle(event.organCode);
   const attendees = event.attendees ?? [];
   const tint = { backgroundColor: accent.tint, color: accent.text };
   const relative = relativeFromNow(event.startsAt);
   return (
-    <article>
+    <article className="rounded-xl border border-border-subtle bg-white shadow-xs transition-colors hover:border-accent/50 lg:flex lg:items-center">
       <Link
-        href={`/events/${event.id}`}
-        className="group flex items-center gap-2.5 rounded-xl border border-border-subtle bg-white p-2.5 shadow-xs transition-colors hover:border-accent/50 sm:gap-3.5 sm:pr-4"
+        href={href}
+        className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2.5 sm:gap-3.5 sm:pr-4"
       >
         <time
           dateTime={event.startsAt.toISOString()}
@@ -38,7 +40,8 @@ export function EventCard({ event }: { event: EventListItem }) {
           </span>
           <span className="text-[11px] leading-4">{formatWeekday(event.startsAt)}</span>
           <span className="mt-1 text-xs leading-4 font-bold sm:text-[13px]">
-            {formatTime(event.startsAt)}{event.endsAt && `–${formatTime(event.endsAt)}`}
+            {formatTime(event.startsAt)}
+            {event.endsAt && `–${formatTime(event.endsAt)}`}
           </span>
         </time>
         <div className="min-w-0 flex-1 space-y-1">
@@ -101,6 +104,7 @@ export function EventCard({ event }: { event: EventListItem }) {
           </div>
         </div>
       </Link>
+      {actions}
     </article>
   );
 }

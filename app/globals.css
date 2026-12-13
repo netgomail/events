@@ -46,6 +46,20 @@
     @apply border-accent bg-accent px-4 text-white hover:bg-blue-800 disabled:opacity-60;
   }
 
+  select.field {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("/select-arrow.svg");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1.125rem;
+    text-overflow: ellipsis;
+  }
+
+  @media (forced-colors: active) {
+    select.field { appearance: auto; background-image: none; }
+  }
+
   .field {
     @apply min-h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm outline-none placeholder:text-slate-500 focus:border-accent focus:ring-2 focus:ring-accent/15;
   }
