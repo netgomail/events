@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ClockIcon,
   MapPinIcon,
   RadioIcon,
   UserIcon,
@@ -22,14 +21,6 @@ export function EventCard({ event }: { event: EventListItem }) {
   const attendees = event.attendees ?? [];
   const tint = { backgroundColor: accent.tint, color: accent.text };
   const relative = relativeFromNow(event.startsAt);
-  const time = (
-    <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
-      <ClockIcon className="size-3.5 text-muted" />
-      {formatTime(event.startsAt)}
-      {event.endsAt && `–${formatTime(event.endsAt)}`}
-    </span>
-  );
-
   return (
     <article>
       <Link
@@ -39,13 +30,16 @@ export function EventCard({ event }: { event: EventListItem }) {
         <time
           dateTime={event.startsAt.toISOString()}
           style={tint}
-          className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg py-1.5 font-medium tabular-nums sm:w-18"
+          className="flex w-21 shrink-0 flex-col items-center justify-center rounded-lg py-1.5 font-medium tabular-nums sm:w-26"
         >
-          <span className="text-[10px] font-semibold tracking-wider">
+          <span className="flex items-baseline gap-1 text-[11px] font-semibold">
+            <span className="text-xl leading-5 font-bold">{formatDayNumber(event.startsAt)}</span>
             {formatMonthShort(event.startsAt)}
           </span>
-          <span className="text-[22px] leading-6 font-bold">{formatDayNumber(event.startsAt)}</span>
-          <span className="text-[10px] sm:text-[11px]">{formatWeekday(event.startsAt)}</span>
+          <span className="text-[11px] leading-4">{formatWeekday(event.startsAt)}</span>
+          <span className="mt-1 text-xs leading-4 font-bold sm:text-[13px]">
+            {formatTime(event.startsAt)}{event.endsAt && `–${formatTime(event.endsAt)}`}
+          </span>
         </time>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:flex-nowrap font-medium">
@@ -72,18 +66,12 @@ export function EventCard({ event }: { event: EventListItem }) {
               <span className="font-medium text-foreground">{event.chair}</span>
               {event.chairPosition && ` — ${event.chairPosition}`}
             </span>
-            <span className="ml-auto hidden items-center gap-3 sm:flex">
-              {relative && <span className="whitespace-nowrap text-accent">{relative}</span>}
-              {time}
-            </span>
+            {relative && <span className="ml-auto shrink-0 text-accent">{relative}</span>}
           </div>
           <h3 className="line-clamp-2 text-[15px] leading-5 font-semibold wrap-anywhere group-hover:text-accent">
             {event.agenda}
           </h3>
-          <div className="flex items-center gap-2 text-xs text-muted sm:hidden">
-            {time}
-            <span className="truncate">{event.chair}</span>
-          </div>
+          <p className="truncate text-xs text-muted sm:hidden">{event.chair}</p>
           <div className="flex items-center gap-x-4 text-xs text-muted">
             {event.venue && (
               <span className="flex min-w-0 items-center gap-1 sm:shrink-[0.5]" title={event.venue}>
