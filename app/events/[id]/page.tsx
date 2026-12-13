@@ -67,10 +67,6 @@ export default async function EventPage({ params }: Props) {
           <EventDetail event={event} />
         </article>
       </main>
-
-      <footer className="border-t border-border-subtle py-4 text-center text-xs text-muted">
-        Администрация города Губкинского, {new Date().getFullYear()}
-      </footer>
     </>
   );
 }

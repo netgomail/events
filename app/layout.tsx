@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col antialiased">
         {children}
+        <SiteFooter />
         {/* Слот @modal: перехваченная карточка мероприятия поверх списка.
             На обычных страницах отдаёт null (см. app/@modal/default.tsx). */}
         {modal}
