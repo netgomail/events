@@ -58,8 +58,12 @@ export async function EventPlan({
           <h1 className="text-2xl font-bold tracking-tight sm:text-[28px] sm:leading-tight">
             План мероприятий
           </h1>
-          <a href="/admin/events/new" className="primary no-print min-h-11">
-            <PlusIcon /> Добавить мероприятие
+          <a
+            href="/admin/events/new"
+            aria-label="Добавить мероприятие"
+            className="primary no-print min-h-11 max-sm:px-3"
+          >
+            <PlusIcon /> <span className="hidden sm:inline">Добавить мероприятие</span>
           </a>
         </div>
         <PlanControls
@@ -98,7 +102,15 @@ export async function EventPlan({
                 {groupByMonth(rows).map((group) => (
                   <section key={group.key}>
                     <div className="sticky top-0 z-10 flex items-center gap-3 bg-background/95 py-2 backdrop-blur">
-                      <h2 className="text-sm font-semibold">{formatMonthHeading(group.date)}</h2>
+                      <h2 className="text-[15px] font-semibold">
+                        {formatMonthHeading(group.date)}
+                      </h2>
+                      <span
+                        className="rounded-md bg-slate-200/70 px-2 text-xs font-medium text-muted tabular-nums"
+                        title="На этой странице"
+                      >
+                        {group.events.length}
+                      </span>
                       <span className="h-px flex-1 bg-border-subtle" />
                     </div>
                     <div className="space-y-1.5">

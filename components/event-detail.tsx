@@ -7,7 +7,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="grid gap-1 border-t border-border-subtle py-3 sm:grid-cols-[220px_1fr] sm:gap-4">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="text-sm">{children}</dd>
+      <dd className="min-w-0 wrap-anywhere text-sm">{children}</dd>
     </div>
   );
 }
@@ -46,7 +46,7 @@ export function EventDetail({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 pr-8">
         <span
           className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium"
           style={{ backgroundColor: accent.tint, color: accent.text }}
@@ -82,7 +82,7 @@ export function EventDetail({
         )}
       </p>
 
-      <Heading className="mt-1 whitespace-pre-line text-xl font-semibold leading-snug">
+      <Heading className="mt-1 wrap-anywhere whitespace-pre-line text-xl font-semibold leading-snug">
         {event.agenda}
       </Heading>
 
@@ -95,7 +95,7 @@ export function EventDetail({
         </Row>
         <Row label="Место проведения">{event.venue ?? "—"}</Row>
         <Row label="Ответственный за проведение">{event.responsible ?? "—"}</Row>
-        <Row label="Список присутствующих">
+        <Row label="Организации и участники">
           {event.attendees.length > 0 ? (
             <ul className="space-y-0.5">
               {event.attendees.map((attendee, index) => (

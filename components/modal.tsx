@@ -61,10 +61,11 @@ export function Modal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-label="Мероприятие"
         tabIndex={-1}
         // Клик внутри карточки не должен закрывать окно.
         onClick={(event) => event.stopPropagation()}
-        className="relative my-auto w-full max-w-3xl rounded-[5px] bg-surface p-4 shadow-xl outline-none sm:p-6"
+        className="relative my-auto w-full max-w-3xl rounded-2xl bg-surface p-4 shadow-xl outline-none sm:p-6"
       >
         {/* Абсолютом, а не строкой сверху: своей строкой крестик отжимал
             содержимое вниз. Отступы совпадают с внутренними полями окна,
