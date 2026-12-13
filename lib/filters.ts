@@ -8,7 +8,6 @@ export const filtersSchema = z.object({
   q: z.string().trim().max(200).optional(),
   /** Коды органов через запятую: «head,duma». */
   organ: z.string().trim().optional(),
-  group: z.string().trim().max(300).optional(),
   venue: z.coerce.number().int().positive().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -37,12 +36,5 @@ export function parseFilters(params: RawSearchParams): Filters {
 }
 
 export function hasActiveFilters(filters: Filters): boolean {
-  return Boolean(
-    filters.q ||
-    filters.group ||
-    filters.organs.length ||
-    filters.venue ||
-    filters.from ||
-    filters.to,
-  );
+  return Boolean(filters.q || filters.organs.length || filters.venue || filters.from || filters.to);
 }

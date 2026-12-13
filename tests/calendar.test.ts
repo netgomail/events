@@ -21,8 +21,8 @@ test("День плана меняется в полночь по местном
 });
 
 test("Фильтры поддерживают организации и проверяют календарную дату", () => {
-  const filters = parseFilters({ group: " Школа № 1 ", organ: "head,duma", from: "2026-12-14" });
-  assert.equal(filters.group, "Школа № 1");
+  const filters = parseFilters({ q: " Школа № 1 ", organ: "head,duma", from: "2026-12-14" });
+  assert.equal(filters.q, "Школа № 1");
   assert.deepEqual(filters.organs, ["head", "duma"]);
   assert.equal(parseFilters({ from: "2026-02-29" }).from, undefined);
 });

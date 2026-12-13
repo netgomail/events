@@ -1,97 +1,92 @@
 import Link from "next/link";
-import type { EventListItem } from "@/lib/events-query";
+import type { MonthGroup } from "@/lib/events-query";
 import { organStyle } from "@/lib/organ-style";
-import { formatLegacyDate, formatTimeRange } from "@/lib/time";
+import {
+  formatDayNumber,
+  formatMonthHeading,
+  formatMonthShort,
+  formatTime,
+  formatWeekday,
+} from "@/lib/time";
 
-/**
- * Классический вид: те же девять колонок, что в старом плане — сотрудники
- * годами сверяются именно по ним, и печатается план тоже в этом виде.
- */
-const COLUMNS = [
-  "№",
-  "ФИО руководителя / орган",
-  "Повестка дня",
-  "Дата и время",
-  "Место проведения",
-  "Ответственный",
-  "Присутствующие",
-  "СМИ",
-  "Трансляция",
-];
-
-export function EventsTable({
-  events,
-  showAttendees = false,
-}: {
-  events: (EventListItem & { attendees?: string[] })[];
-  showAttendees?: boolean;
-}) {
+export function EventsTable({ group }: { group: MonthGroup }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
-      <table className="w-full min-w-[1000px] border-collapse text-[13px]">
-        <thead className="sticky top-0 z-10 bg-slate-200 text-left">
+    <div className="overflow-clip rounded-xl border border-border-subtle bg-surface shadow-xs">
+      <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[13px] leading-snug">
+        <caption className="sr-only">{formatMonthHeading(group.date)}</caption>
+        <thead className="sticky top-[38px] z-[1] bg-[#eaf0f8] text-xs font-semibold text-slate-600">
           <tr>
-            {COLUMNS.map((column) => (
-              <th
-                key={column}
-                scope="col"
-                className="border border-border-subtle px-2 py-2 font-semibold"
-              >
-                {column}
-              </th>
-            ))}
+            <th scope="col" className="w-27 px-3 py-3 sm:w-31 sm:px-4">
+              Дата и время
+            </th>
+            <th scope="col" className="px-3 py-3">
+              Мероприятие
+            </th>
+            <th scope="col" className="hidden w-[21%] px-3 py-3 sm:table-cell">
+              Место
+            </th>
+            <th scope="col" className="hidden w-[22%] px-3 py-3 md:table-cell">
+              Проводит
+            </th>
           </tr>
         </thead>
         <tbody>
-          {events.map((event, index) => {
+          {group.events.map((event) => {
             const accent = organStyle(event.organCode);
             return (
               <tr
                 key={event.id}
-                className="print-keep align-top"
-                style={{ backgroundColor: accent.row }}
+                className="group relative transition-colors hover:bg-blue-50/60 focus-within:bg-blue-50/60 [&>td]:border-t [&>td]:border-border-subtle [&>td]:px-3 [&>td]:py-3"
               >
-                <td className="border border-border-subtle px-2 py-1.5 text-center tabular-nums">
-                  {index + 1}
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5">
-                  {event.chair}
-                  {event.chairPosition && (
-                    <span className="block text-xs text-muted">
-                      {event.chairPosition}
+                <td className="tabular-nums sm:pl-4!">
+                  <time
+                    dateTime={event.startsAt.toISOString()}
+                    title={formatWeekday(event.startsAt)}
+                  >
+                    <span className="block text-[13px] font-semibold">
+                      {formatDayNumber(event.startsAt)}{" "}
+                      {formatMonthShort(event.startsAt).toLowerCase()}
                     </span>
-                  )}
+                    <span className="mt-0.5 block whitespace-nowrap text-xs font-medium text-muted">
+                      {formatTime(event.startsAt)}
+                      {event.endsAt && `–${formatTime(event.endsAt)}`}
+                    </span>
+                  </time>
                 </td>
-                <td className="w-[28%] border border-border-subtle px-2 py-1.5">
+                <td>
                   <Link
                     href={`/events/${event.id}`}
-                    className="whitespace-pre-line hover:text-accent hover:underline"
+                    className="block font-semibold wrap-anywhere after:absolute after:inset-0 group-hover:text-accent"
                   >
-                    {event.agenda}
+                    <span className="line-clamp-3">{event.agenda}</span>
                   </Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span className="flex items-center gap-1.5 md:hidden">
+                      <span
+                        className="size-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: accent.stripe }}
+                      />
+                      <span className="line-clamp-1 wrap-anywhere">{event.chair}</span>
+                    </span>
+                    {event.venue && (
+                      <span className="w-full wrap-anywhere sm:hidden">{event.venue}</span>
+                    )}
+                    {event.mediaCoverage && <span className="text-purple-800">СМИ</span>}
+                    {event.techSupport && <span className="text-teal-800">Трансляция</span>}
+                  </div>
                 </td>
-                <td className="whitespace-nowrap border border-border-subtle px-2 py-1.5 text-center tabular-nums">
-                  {formatLegacyDate(event.startsAt)}
-                  <span className="block text-xs">
-                    {formatTimeRange(event.startsAt, event.endsAt)}
+                <td className="hidden text-muted sm:table-cell">
+                  <span className="line-clamp-3 wrap-anywhere">{event.venue ?? "—"}</span>
+                </td>
+                <td className="hidden md:table-cell">
+                  <span className="line-clamp-2 font-medium wrap-anywhere">{event.chair}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+                    <span
+                      className="size-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: accent.stripe }}
+                    />
+                    {event.organName}
                   </span>
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5">
-                  {event.venue ?? "—"}
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5">
-                  {event.responsible ?? "—"}
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5">
-                  {showAttendees && event.attendees?.length
-                    ? event.attendees.join("; ")
-                    : "—"}
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5 text-center">
-                  {event.mediaCoverage ? "Да" : "Нет"}
-                </td>
-                <td className="border border-border-subtle px-2 py-1.5 text-center">
-                  {event.techSupport ? "Да" : "Нет"}
                 </td>
               </tr>
             );

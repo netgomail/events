@@ -73,18 +73,6 @@ function buildConditions(
   if (filters.venue) {
     conditions.push(eq(events.venueId, filters.venue));
   }
-  if (filters.group) {
-    conditions.push(
-      exists(
-        db
-          .select({ id: eventAttendees.id })
-          .from(eventAttendees)
-          .where(
-            and(eq(eventAttendees.eventId, events.id), eq(eventAttendees.textValue, filters.group)),
-          ),
-      ),
-    );
-  }
   if (filters.from) {
     conditions.push(gte(events.startsAt, fromLocalParts(filters.from, "00:00")));
   }

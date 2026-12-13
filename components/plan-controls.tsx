@@ -15,7 +15,6 @@ type Props = {
   filters: Filters;
   organs: Organ[];
   venues: Venue[];
-  groups: string[];
   days: string[];
   today: string;
   month: string;
@@ -27,7 +26,6 @@ export function PlanControls({
   filters,
   organs,
   venues,
-  groups,
   days,
   today,
   month,
@@ -42,11 +40,11 @@ export function PlanControls({
   const [rangeOpen, setRangeOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const { from, to, group, venue } = filters;
+  const { from, to, venue } = filters;
   const [selected, setSelected] = useOptimistic(filters.organs);
   const day = from && from === to ? from : undefined;
   const range = Boolean((from || to) && !day);
-  const otherFilters = Boolean(selected.length || group || venue || from || to);
+  const otherFilters = Boolean(selected.length || venue || from || to);
   const query = filters.q ?? "";
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -86,7 +84,7 @@ export function PlanControls({
   function reset() {
     if (search.current) search.current.value = "";
     setRangeOpen(false);
-    apply({ group: "", organ: "", venue: "", from: "", to: "" });
+    apply({ organ: "", venue: "", from: "", to: "" });
   }
 
   return (
@@ -143,19 +141,6 @@ export function PlanControls({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-medium">
-            Организации и группы
-            <select
-              className="field mt-2 font-normal"
-              value={group ?? ""}
-              onChange={(e) => apply({ group: e.target.value })}
-            >
-              <option value="">Все участники</option>
-              {groups.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
@@ -202,7 +187,7 @@ export function PlanControls({
                 ref={search}
                 defaultValue={query}
                 maxLength={200}
-                placeholder="Поиск по повестке, участникам или месту"
+                placeholder="Поиск мероприятий" title="Поиск по повестке, участникам или месту"
                 className="field pl-11"
                 onChange={() => {
                   clearTimeout(timer.current);

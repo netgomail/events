@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { EventCard } from "@/components/event-card";
+import { PrintedPlan } from "@/components/printed-plan";
 import { EventsTable } from "@/components/events-table";
-import { CalendarIcon, PlusIcon } from "@/components/icons";
+import { CalendarIcon } from "@/components/icons";
 import { Pagination } from "@/components/pagination";
 import { PlanControls } from "@/components/plan-controls";
 import { SiteHeader } from "@/components/site-header";
@@ -13,7 +14,6 @@ import {
   listEventDays,
   listEvents,
   listOrgans,
-  listParticipantGroups,
 } from "@/lib/events-query";
 import { hasActiveFilters, parseFilters, type RawSearchParams } from "@/lib/filters";
 import { dayKey, formatMonthHeading, formatTime, pluralEvents } from "@/lib/time";
@@ -35,11 +35,10 @@ export async function EventPlan({
   const allDates = Boolean(from && to);
   const scope = allDates ? "all" : archive ? "past" : "upcoming";
 
-  const [result, organs, venues, groups, days] = await Promise.all([
+  const [result, organs, venues, days] = await Promise.all([
     listEvents(filters, scope, { ascending: !archive }),
     listOrgans(),
     listActiveVenues(),
-    listParticipantGroups(),
     listEventDays(filters),
   ]);
   const rows = await attachAttendees(result.items);
@@ -47,7 +46,6 @@ export async function EventPlan({
     0,
     7,
   );
-  const table = <EventsTable events={rows} showAttendees />;
 
   return (
     <>
@@ -58,19 +56,14 @@ export async function EventPlan({
           <h1 className="text-2xl font-bold tracking-tight sm:text-[28px] sm:leading-tight">
             План мероприятий
           </h1>
-          <a
-            href="/admin/events/new"
-            aria-label="Добавить мероприятие"
-            className="primary no-print min-h-11 max-sm:px-3"
-          >
-            <PlusIcon /> <span className="hidden sm:inline">Добавить мероприятие</span>
-          </a>
+          <span className="hidden text-xs text-muted sm:inline">
+            Обновлено в {formatTime(now)} · UTC+5
+          </span>
         </div>
         <PlanControls
           filters={filters}
           organs={organs}
           venues={venues}
-          groups={groups}
           days={days}
           today={today}
           month={month}
@@ -80,7 +73,7 @@ export async function EventPlan({
             <span role="status">
               {result.total} {pluralEvents(result.total)}
             </span>
-            <span className="text-xs">Обновлено в {formatTime(now)} · UTC+5</span>
+            <span className="text-xs sm:hidden">Обновлено в {formatTime(now)} · UTC+5</span>
           </div>
           {!rows.length ? (
             <div className="panel px-4 py-12 text-center">
@@ -94,8 +87,6 @@ export async function EventPlan({
                   : "Здесь появятся опубликованные мероприятия."}
               </p>
             </div>
-          ) : view === "table" ? (
-            table
           ) : (
             <>
               <div className="space-y-3 print:hidden">
@@ -113,15 +104,19 @@ export async function EventPlan({
                       </span>
                       <span className="h-px flex-1 bg-border-subtle" />
                     </div>
-                    <div className="space-y-1.5">
-                      {group.events.map((event) => (
-                        <EventCard key={event.id} event={event} />
-                      ))}
-                    </div>
+                    {view === "table" ? (
+                      <EventsTable group={group} />
+                    ) : (
+                      <div className="space-y-1.5">
+                        {group.events.map((event) => (
+                          <EventCard key={event.id} event={event} />
+                        ))}
+                      </div>
+                    )}
                   </section>
                 ))}
               </div>
-              <div className="hidden print:block">{table}</div>
+              <PrintedPlan events={rows} />
             </>
           )}
           <div className="mt-4">
